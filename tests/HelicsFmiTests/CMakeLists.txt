@@ -33,3 +33,4 @@ target_link_libraries(
 target_link_libraries(helics_fmi-tests PUBLIC helicsFMI)
 
 add_test(NAME helics_fmi-tests COMMAND helics_fmi-tests --log_level=test_suite --report_level=short)
+set_tests_properties(helics_fmi-tests PROPERTIES LABELS "Continuous;Daily")

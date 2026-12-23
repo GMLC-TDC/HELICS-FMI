@@ -1,48 +1,55 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2014-2018, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
+
 #pragma once
-#ifdef __GNUC__
-#    pragma GCC diagnostic push
-#    pragma GCC diagnostic ignored "-Wshadow"
-#endif
-#include <string_view>
-#define TOML11_USING_STRING_VIEW 1
-#include "toml.hpp"
-#ifdef __GNUC__
-#    pragma GCC diagnostic pop
-#endif
 
+#include <cstddef>
 #include <string>
-#include <utility>
+#include <toml++/toml.hpp>
 
-class tomlElement {
+/** Internal value wrapper used by TomlReaderElement.
+ *
+ * It references a node in the reader's shared document and retains its
+ * reader-visible name and traversal indices.
+ */
+class TomlElement {
   public:
-    int elementIndex = 0;
-    std::string name;
-    int arrayIndex = 0;
-    tomlElement() = default;
-    tomlElement(toml::value vElement, std::string newName);
+    /** Position of the current child among this table's entries. */
+    std::size_t mElementIndex = 0;
 
+    /** Reader-visible name of this value. */
+    std::string mName;
+
+    /** Current item index when this value wraps an array. */
+    std::size_t mArrayIndex = 0;
+
+    /** Creates an empty wrapper. */
+    TomlElement() = default;
+
+    /** Wraps a TOML value and assigns its reader-visible name.
+     * @param[in] vElement TOML node owned by the reader's shared document
+     * @param[in] newName name exposed by the reader
+     */
+    TomlElement(const toml::node& vElement, std::string newName);
+
+    /** Resets the wrapped value, name, and traversal indices. */
     void clear();
-    const toml::value& getElement() const { return (arraytype) ? element[arrayIndex] : element; }
-    int count() const { return (arraytype) ? static_cast<int>(element.size()) : 1; }
-    bool isNull() const
-    {
-        return (arraytype) ? arrayIndex >= static_cast<int>(element.size()) ||
-                element[arrayIndex].is_uninitialized() :
-                             element.is_uninitialized();
-    }
+
+    /** Gets the selected array item, or the wrapped value when it is not an
+     * array.
+     */
+    const toml::node& getElement() const;
+
+    /** Gets the array length, or one for a non-array value. */
+    std::size_t count() const;
+
+    /** Checks whether the selected value is empty or unavailable. */
+    bool isNull() const;
 
   private:
-    toml::value element;
-    bool arraytype = false;
+    const toml::node* mElement = nullptr;
+    bool mArrayType = false;
 };

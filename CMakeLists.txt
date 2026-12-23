@@ -7,17 +7,30 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-cmake_minimum_required(VERSION 3.17...3.26)
+cmake_minimum_required(VERSION 3.28...4.2)
 
 # Install dependencies using vcpkg if VCPKG_ROOT is set and no CMake Toolchain file is given vcpkg
 # installation on a system doesn't set VCPKG_ROOT, so setting it should be like an opt-in for users
 option(HELICS_FMI_DISABLE_VCPKG "Force CMake to ignore VCPKG_ROOT even if it is set" OFF)
 mark_as_advanced(HELICS_FMI_DISABLE_VCPKG)
-if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE AND NOT HELICS_DISABLE_VCPKG)
+if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE AND NOT HELICS_FMI_DISABLE_VCPKG AND NOT HELICS_DISABLE_VCPKG)
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
 endif()
 
 project(HELICS_FMI VERSION 0.9.0)
+
+if(NOT CMAKE_CXX_STANDARD)
+    if(HELICS_FMI_CXX_STANDARD)
+        set(CMAKE_CXX_STANDARD ${HELICS_FMI_CXX_STANDARD})
+    else()
+        set(CMAKE_CXX_STANDARD 23)
+    endif()
+endif()
+if(CMAKE_CXX_STANDARD LESS 23)
+    message(FATAL_ERROR "HELICS-FMI requires C++23 or higher")
+endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 # set (HELICS_FMI_VERSION_BUILD )
 set(HELICS_FMI_DATE "2023-07-01")
@@ -55,11 +68,11 @@ include(ucm)
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT AND CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     if(WIN32)
         if(MSVC)
-            set(CMAKE_INSTALL_PREFIX "C:/local/helics-fmi_${HELICS_VERSION_UNDERSCORE}/"
+            set(CMAKE_INSTALL_PREFIX "C:/local/helics-fmi_${HELICS_FMI_VERSION_UNDERSCORE}/"
                 CACHE PATH "default install path" FORCE
             )
         elseif(MINGW AND NOT MSYS)
-            set(CMAKE_INSTALL_PREFIX "C:/local/helics-fmi_${HELICS_VERSION_UNDERSCORE}/"
+            set(CMAKE_INSTALL_PREFIX "C:/local/helics-fmi_${HELICS_FMI_VERSION_UNDERSCORE}/"
                 CACHE PATH "default install path" FORCE
             )
         elseif(MSYS)
@@ -149,6 +162,7 @@ endif()
 add_library(helics_fmi_base INTERFACE)
 
 target_link_libraries(helics_fmi_base INTERFACE compile_flags_target)
+target_compile_features(helics_fmi_base INTERFACE cxx_std_23)
 
 add_library(HELICS_FMI::compile_flags_target ALIAS compile_flags_target)
 add_library(HELICS_FMI::build_flags_target ALIAS build_flags_target)
@@ -193,15 +207,9 @@ endif()
 # -------------------------------------------------------------
 # Update git submodules
 # -------------------------------------------------------------
+option(HELICS_FMI_BUILD_TESTS "Enable the test Executables to be built" ON)
 if(NOT HELICS_DISABLE_GIT_OPERATIONS)
     include(updateGitSubmodules)
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/fmtlib/CMakeLists.txt")
-        submod_update(ThirdParty/fmtlib)
-    endif()
-
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/jsoncpp/CMakeLists.txt")
-        submod_update(ThirdParty/jsoncpp)
-    endif()
 
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/sundials/CMakeLists.txt")
         submod_update(ThirdParty/sundials)
@@ -223,8 +231,16 @@ if(NOT HELICS_DISABLE_GIT_OPERATIONS)
         submod_update(ThirdParty/units)
     endif()
 
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/toml/toml/value.hpp")
-        submod_update(ThirdParty/toml)
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/tomlplusplus/include/toml++/toml.hpp")
+        submod_update(ThirdParty/tomlplusplus)
+    endif()
+
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/pugixml/CMakeLists.txt")
+        submod_update(ThirdParty/pugixml)
+    endif()
+
+    if(HELICS_FMI_BUILD_TESTS AND NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/googletest/CMakeLists.txt")
+        submod_update(ThirdParty/googletest)
     endif()
 
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/spdlog/CMakeLists.txt")
@@ -266,15 +282,19 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # -------------------------------------------------------------
-# TOML11  add the TOML interpreter
+# Readers: use the same TOML and XML backends as GridDyn.
 # -------------------------------------------------------------
 
-if(NOT TARGET toml11::toml11)
-    set(toml11_BUILD_TEST OFF CACHE INTERNAL "")
-    set(toml11_TEST_WITH_ASAN OFF CACHE INTERNAL "")
-    set(toml11_TEST_WITH_UBSAN OFF CACHE INTERNAL "")
-    set(toml11_INSTALL OFF CACHE INTERNAL "")
-    add_subdirectory(ThirdParty/toml EXCLUDE_FROM_ALL)
+if(NOT TARGET tomlplusplus::tomlplusplus)
+    set(tomlplusplus_BUILD_LIB OFF CACHE INTERNAL "")
+    set(tomlplusplus_INSTALL OFF CACHE INTERNAL "")
+    add_subdirectory(ThirdParty/tomlplusplus EXCLUDE_FROM_ALL)
+endif()
+
+if(NOT TARGET pugixml::pugixml)
+    set(PUGIXML_BUILD_TESTS OFF CACHE INTERNAL "")
+    set(PUGIXML_INSTALL OFF CACHE INTERNAL "")
+    add_subdirectory(ThirdParty/pugixml EXCLUDE_FROM_ALL)
 endif()
 
 # ------------------------------------------------------------
@@ -289,16 +309,6 @@ endif()
 # -------------------------------------------------------------
 
 include(addSundials)
-
-# -----------------------------------------------------------------------------
-# create the fmt target
-# -----------------------------------------------------------------------------
-include(addfmt)
-
-# --------------------------------------------------------------
-# Create the target for jsoncpp
-# -----------------------------------------------------------
-include(addJsoncpp)
 
 # -------------------------------------------------------------
 # setting the RPATH
@@ -347,7 +357,6 @@ target_include_directories(
     INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
               $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/concurrency>
               $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/utilities>
-              $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/jsoncpp/include>
 )
 
 target_include_directories(
@@ -439,7 +448,6 @@ target_include_directories(
 # -----------------------------------------------------------------------------
 # Setup CTEST environment
 # -----------------------------------------------------------------------------
-option(HELICS_FMI_BUILD_TESTS "Enable the test Executables to be built" ON)
 # enable testing
 if(HELICS_FMI_BUILD_TESTS)
     include(CTest)
@@ -466,7 +474,7 @@ if(HELICS_FMI_ENABLE_PACKAGE_BUILD)
     set(CPACK_PACKAGE_VENDOR "Lawrence Livermore National Security")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Helics-fmi Installer")
     set(CPACK_PACKAGE_VERSION ${HELICS_FMI_VERSION})
-    set(CPACK_PACKAGE_VERSION_MAJOR ${HELICS_FMI_VERISON_MAJOR})
+    set(CPACK_PACKAGE_VERSION_MAJOR ${HELICS_FMI_VERSION_MAJOR})
     set(CPACK_PACKAGE_VERSION_MINOR ${HELICS_FMI_VERSION_MINOR})
     set(CPACK_PACKAGE_VERSION_PATCH ${HELICS_FMI_VERSION_PATCH})
 

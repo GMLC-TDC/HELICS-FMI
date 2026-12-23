@@ -1,451 +1,513 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2014-2018, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #include "jsonReaderElement.h"
 
 #include "gmlc/utilities/stringConversion.h"
 #include "jsonElement.h"
-
 #include <cassert>
+#include <cstdio>
 #include <fstream>
-#include <iostream>
+#include <memory>
+#include <print>
+#include <sstream>
+#include <string>
 // default initialized empty string
-static const std::string nullStr;
+static constexpr char nullStr[] = "";
 
-bool isElement(const Json::Value& testValue);
-bool isAttribute(const Json::Value& testValue);
-jsonReaderElement::jsonReaderElement() = default;
-jsonReaderElement::jsonReaderElement(const std::string& fileName)
+using gmlc::utilities::numeric_conversionComplete;
+
+namespace {
+using JsonValue = JsonElement::JsonValue;
+
+bool isElement(const JsonValue& testValue);
+bool isAttribute(const JsonValue& testValue);
+
+bool isJsonNodeEmpty(const JsonValue& value)
 {
-    jsonReaderElement::loadFile(fileName);
+    return value.is_null() || ((value.is_object() || value.is_array()) && value.empty());
 }
-void jsonReaderElement::clear()
+
+std::string scalarToString(const JsonValue& value)
 {
-    parents.clear();
-    if (current) {
-        current->clear();
+    if (value.is_string()) {
+        return value.get<std::string>();
+    }
+    if (value.is_boolean()) {
+        return value.get<bool>() ? "true" : "false";
+    }
+    if (value.is_number_integer()) {
+        return std::to_string(value.get<std::int64_t>());
+    }
+    if (value.is_number_unsigned()) {
+        return std::to_string(value.get<std::uint64_t>());
+    }
+    if (value.is_number_float()) {
+        return value.dump();
+    }
+    return nullStr;
+}
+
+bool parseJsonStream(std::istream& stream, JsonValue& output, std::string& errs)
+{
+    try {
+        output = JsonValue::parse(stream);
+        return true;
+    }
+    catch (const JsonValue::parse_error& err) {
+        errs = err.what();
+        return false;
+    }
+}
+}  // namespace
+
+JsonReaderElement::JsonReaderElement() = default;
+JsonReaderElement::JsonReaderElement(const std::string& fileName)
+{
+    JsonReaderElement::loadFile(fileName);
+}
+void JsonReaderElement::clear()
+{
+    mParents.clear();
+    mBookmarks.clear();
+    mIteratorCount = 0;
+    if (mCurrent) {
+        mCurrent->clear();
     }
 }
 
-bool jsonReaderElement::isValid() const
+bool JsonReaderElement::isValid() const
 {
-    return ((current) && (!current->isNull()));
+    return ((mCurrent) && (!mCurrent->isNull()));
 }
-bool jsonReaderElement::isDocument() const
+bool JsonReaderElement::isDocument() const
 {
-    if (parents.empty()) {
-        if (doc) {
+    if (mParents.empty()) {
+        if (mDoc) {
             return true;
         }
     }
     return false;
 }
 
-std::shared_ptr<readerElement> jsonReaderElement::clone() const
+std::shared_ptr<ReaderElement> JsonReaderElement::clone() const
 {
-    auto ret = std::make_shared<jsonReaderElement>();
-    ret->parents.reserve(parents.size());
-    for (auto& parent : parents) {
-        ret->parents.push_back(std::make_shared<jsonElement>(*parent));
+    auto ret = std::make_shared<JsonReaderElement>();
+    ret->mParents.reserve(mParents.size());
+    for (const auto& parent : mParents) {
+        ret->mParents.push_back(std::make_shared<JsonElement>(*parent));
     }
-    ret->current = std::make_shared<jsonElement>(*current);
-    ret->doc = doc;
+    ret->mCurrent = std::make_shared<JsonElement>(*mCurrent);
+    ret->mDoc = mDoc;
     return ret;
 }
 
-bool jsonReaderElement::loadFile(const std::string& fileName)
+bool JsonReaderElement::loadFile(const std::string& fileName)
 {
+    clear();
     std::ifstream file(fileName);
     if (file.is_open()) {
-        doc = std::make_shared<Json::Value>();
-
-        Json::CharReaderBuilder rbuilder;
+        mDoc = std::make_shared<JsonValue>();
         std::string errs;
-        bool ok = Json::parseFromStream(rbuilder, file, doc.get(), &errs);
-        if (ok) {
-            current = std::make_shared<jsonElement>(*doc, fileName);
+        const bool parseOk = parseJsonStream(file, *mDoc, errs);
+        if (parseOk) {
+            mCurrent = std::make_shared<JsonElement>(*mDoc, fileName);
             return true;
         }
 
-        std::cerr << "file read error in " << fileName << "::" << errs << '\n';
-        doc = nullptr;
+        std::println(stderr, "file read error in {}::{}", fileName, errs);
+        mDoc = nullptr;
         clear();
         return false;
     }
 
-    std::cerr << "unable to open file " << fileName << '\n';
-    doc = nullptr;
+    std::println(stderr, "unable to open file {}", fileName);
+    mDoc = nullptr;
     clear();
     return false;
 }
 
-bool jsonReaderElement::parse(const std::string& inputString)
+bool JsonReaderElement::parse(const std::string& inputString)
 {
+    clear();
     std::ifstream file(inputString);
-    doc = std::make_shared<Json::Value>();
+    mDoc = std::make_shared<JsonValue>();
 
     if (file.is_open()) {
-        Json::CharReaderBuilder rbuilder;
         std::string errs;
-        bool ok = Json::parseFromStream(rbuilder, file, doc.get(), &errs);
-        if (!ok) {
-            std::cerr << "Read error in stream::" << errs << '\n';
-            doc = nullptr;
+        const bool parseOk = parseJsonStream(file, *mDoc, errs);
+        if (!parseOk) {
+            std::println(stderr, "Read error in stream::{}", errs);
+            mDoc = nullptr;
             clear();
             return false;
         }
     } else {
-        Json::CharReaderBuilder rbuilder;
         std::string errs;
         std::istringstream jstring(inputString);
-        bool ok = Json::parseFromStream(rbuilder, jstring, doc.get(), &errs);
-        if (!ok) {
-            std::cerr << "Read error in stream::" << errs << '\n';
-            doc = nullptr;
+        const bool parseOk = parseJsonStream(jstring, *mDoc, errs);
+        if (!parseOk) {
+            std::println(stderr, "Read error in stream::{}", errs);
+            mDoc = nullptr;
             clear();
             return false;
         }
     }
+    mCurrent = std::make_shared<JsonElement>(*mDoc, "");
     return true;
 }
 
-std::string jsonReaderElement::getName() const
+std::string JsonReaderElement::getName() const
 {
-    return current->name;
+    return mCurrent->mName;
 }
-double jsonReaderElement::getValue() const
+double JsonReaderElement::getValue() const
 {
     if (!isValid()) {
         return readerNullVal;
     }
 
-    if (current->getElement().isConvertibleTo(Json::ValueType::realValue)) {
-        return current->getElement().asDouble();
+    if (mCurrent->getElement().is_number()) {
+        return mCurrent->getElement().get<double>();
     }
-    if (current->getElement().isConvertibleTo(Json::ValueType::stringValue)) {
-        return gmlc::utilities::numeric_conversionComplete(current->getElement().asString(),
-                                                           readerNullVal);
+    if (mCurrent->getElement().is_string()) {
+        return numeric_conversionComplete(mCurrent->getElement().get<std::string>(), readerNullVal);
     }
     return readerNullVal;
 }
 
-std::string jsonReaderElement::getText() const
+std::string JsonReaderElement::getText() const
 {
     if (!isValid()) {
         return nullStr;
     }
 
-    if (current->getElement().isConvertibleTo(Json::ValueType::stringValue)) {
-        return current->getElement().asString();
+    if (mCurrent->getElement().is_string()) {
+        return mCurrent->getElement().get<std::string>();
     }
     return nullStr;
 }
 
-std::string jsonReaderElement::getMultiText(const std::string& /*sep*/) const
+std::string JsonReaderElement::getMultiText(const std::string& /*sep*/) const
 {
     if (!isValid()) {
         return nullStr;
     }
 
-    if (current->getElement().isConvertibleTo(Json::ValueType::stringValue)) {
-        return current->getElement().asString();
+    if (mCurrent->getElement().is_string()) {
+        return mCurrent->getElement().get<std::string>();
     }
     return nullStr;
 }
+
+const nlohmann::json* JsonReaderElement::getMember(std::string_view name) const
+{
+    if (!isValid()) {
+        return nullptr;
+    }
+    const auto& object = mCurrent->getElement();
+    const auto member = object.find(name);
+    return member == object.end() ? nullptr : &*member;
+}
+
 // no attributes in json
-bool jsonReaderElement::hasAttribute(const std::string& attributeName) const
+bool JsonReaderElement::hasAttribute(const std::string& attributeName) const
 {
     if (!isValid()) {
         return false;
     }
 
-    if (current->getElement().isMember(attributeName)) {
-        return (isAttribute(current->getElement()[attributeName]));
+    if (mCurrent->getElement().is_object() && mCurrent->getElement().contains(attributeName)) {
+        return (isAttribute(mCurrent->getElement()[attributeName]));
     }
     return false;
 }
 
-bool jsonReaderElement::hasElement(const std::string& elementName) const
+bool JsonReaderElement::hasElement(const std::string& elementName) const
 {
     if (!isValid()) {
         return false;
     }
 
-    if (current->getElement().isMember(elementName)) {
-        return (isElement(current->getElement()[elementName]));
+    if (mCurrent->getElement().is_object() && mCurrent->getElement().contains(elementName)) {
+        return (isElement(mCurrent->getElement()[elementName]));
     }
 
     return false;
 }
 
-readerAttribute jsonReaderElement::getFirstAttribute()
+ReaderAttribute JsonReaderElement::getFirstAttribute()
 {
     if (!isValid()) {
-        return readerAttribute();
+        return {};
+    }
+    if (!mCurrent->getElement().is_object()) {
+        return {};
     }
 
-    auto attIterator = current->getElement().begin();
-    auto elementEnd = current->getElement().end();
-    iteratorCount = 0;
+    auto attIterator = mCurrent->getElement().begin();
+    auto elementEnd = mCurrent->getElement().end();
+    mIteratorCount = 0;
 
     while (attIterator != elementEnd) {
         if (isAttribute(*attIterator)) {
-            return readerAttribute(attIterator.name(), attIterator->asString());
+            return {attIterator.key(), scalarToString(*attIterator)};
         }
         ++attIterator;
-        ++iteratorCount;
+        ++mIteratorCount;
     }
 
-    return readerAttribute();
+    return {};
 }
 
-readerAttribute jsonReaderElement::getNextAttribute()
+ReaderAttribute JsonReaderElement::getNextAttribute()
 {
     if (!isValid()) {
-        return readerAttribute();
+        return {};
     }
-    auto elementEnd = current->getElement().end();
-    auto attIterator = current->getElement().begin();
-    for (int ii = 0; ii < iteratorCount; ++ii) {
+    if (!mCurrent->getElement().is_object()) {
+        return {};
+    }
+    auto elementEnd = mCurrent->getElement().end();
+    auto attIterator = mCurrent->getElement().begin();
+    for (int ii = 0; ii < mIteratorCount; ++ii) {
         ++attIterator;
         if (attIterator == elementEnd) {
-            return readerAttribute();
+            return {};
         }
     }
     if (attIterator == elementEnd) {
-        return readerAttribute();
+        return {};
     }
     ++attIterator;
-    ++iteratorCount;
+    ++mIteratorCount;
     while (attIterator != elementEnd) {
         if (isAttribute(*attIterator)) {
-            return readerAttribute(attIterator.name(), attIterator->asString());
+            return {attIterator.key(), scalarToString(*attIterator)};
         }
         ++attIterator;
-        ++iteratorCount;
+        ++mIteratorCount;
     }
-    return readerAttribute();
+    return {};
 }
 
-readerAttribute jsonReaderElement::getAttribute(const std::string& attributeName) const
+ReaderAttribute JsonReaderElement::getAttribute(const std::string& attributeName) const
 {
     if (hasAttribute(attributeName)) {
-        return readerAttribute(attributeName, current->getElement()[attributeName].asString());
+        return {attributeName, scalarToString(mCurrent->getElement()[attributeName])};
     }
-    return readerAttribute();
+    return {};
 }
 
-std::string jsonReaderElement::getAttributeText(const std::string& attributeName) const
+std::string JsonReaderElement::getAttributeText(const std::string& attributeName) const
 {
     if (hasAttribute(attributeName)) {
-        return current->getElement()[attributeName].asString();
+        return scalarToString(mCurrent->getElement()[attributeName]);
     }
     return nullStr;
 }
 
-double jsonReaderElement::getAttributeValue(const std::string& attributeName) const
+double JsonReaderElement::getAttributeValue(const std::string& attributeName) const
 {
     if (hasAttribute(attributeName)) {
-        if (current->getElement()[attributeName].isConvertibleTo(Json::ValueType::realValue)) {
-            return current->getElement()[attributeName].asDouble();
+        if (mCurrent->getElement()[attributeName].is_number()) {
+            return mCurrent->getElement()[attributeName].get<double>();
         }
-        return gmlc::utilities::numeric_conversionComplete(
-            current->getElement()[attributeName].asString(), readerNullVal);
+        return numeric_conversionComplete(scalarToString(mCurrent->getElement()[attributeName]),
+                                          readerNullVal);
     }
     return readerNullVal;
 }
 
-std::shared_ptr<readerElement> jsonReaderElement::firstChild() const
+std::shared_ptr<ReaderElement> JsonReaderElement::firstChild() const
 {
     auto newElement = clone();
     newElement->moveToFirstChild();
     return newElement;
 }
 
-std::shared_ptr<readerElement> jsonReaderElement::firstChild(const std::string& childName) const
+std::shared_ptr<ReaderElement> JsonReaderElement::firstChild(const std::string& childName) const
 {
     auto newElement = clone();
     newElement->moveToFirstChild(childName);
     return newElement;
 }
 
-void jsonReaderElement::moveToFirstChild()
+void JsonReaderElement::moveToFirstChild()
 {
     if (!isValid()) {
         return;
     }
-    current->elementIndex = 0;
-    auto elementIterator = current->getElement().begin();
-    auto endIterator = current->getElement().end();
+    mCurrent->mElementIndex = 0;
+    auto elementIterator = mCurrent->getElement().begin();
+    auto endIterator = mCurrent->getElement().end();
 
     while (elementIterator != endIterator) {
         if (isElement(*elementIterator)) {
-            parents.push_back(current);
-            current = std::make_shared<jsonElement>(*elementIterator, elementIterator.name());
+            mParents.push_back(mCurrent);
+            mCurrent = std::make_shared<JsonElement>(*elementIterator, elementIterator.key());
             return;
         }
         ++elementIterator;
-        ++current->elementIndex;
+        ++mCurrent->mElementIndex;
     }
-    parents.push_back(current);
-    current.reset();
+    mParents.push_back(mCurrent);
+    mCurrent = std::make_shared<JsonElement>();
 }
 
-void jsonReaderElement::moveToFirstChild(const std::string& childName)
+void JsonReaderElement::moveToFirstChild(const std::string& childName)
 {
     if (!isValid()) {
         return;
     }
 
-    if (current->getElement().isMember(childName)) {
-        if (isElement(current->getElement()[childName])) {
-            parents.push_back(current);
-            current = std::make_shared<jsonElement>(current->getElement()[childName], childName);
+    if (mCurrent->getElement().contains(childName)) {
+        if (isElement(mCurrent->getElement()[childName])) {
+            mParents.push_back(mCurrent);
+            mCurrent = std::make_shared<JsonElement>(mCurrent->getElement()[childName], childName);
             return;
         }
     }
 
-    parents.push_back(current);
-    current.reset();
+    mParents.push_back(mCurrent);
+    mCurrent = std::make_shared<JsonElement>();
 }
 
-void jsonReaderElement::moveToNextSibling()
+void JsonReaderElement::moveToNextSibling()
 {
     if (!isValid()) {
         return;
     }
-    ++current->arrayIndex;
-    while (current->arrayIndex < current->count()) {
-        if (!current->getElement().empty()) {
+    ++mCurrent->mArrayIndex;
+    while (mCurrent->mArrayIndex < mCurrent->count()) {
+        if (!isJsonNodeEmpty(mCurrent->getElement())) {
             return;
         }
-        ++current->arrayIndex;
+        ++mCurrent->mArrayIndex;
     }
-    if (parents.empty()) {
-        current.reset();
+    if (mParents.empty()) {
+        mCurrent->clear();
         return;
     }
     // there are no more elements in a potential array
-    auto elementIterator = parents.back()->getElement().begin();
-    auto endIterator = parents.back()->getElement().end();
-    ++parents.back()->elementIndex;
+    auto elementIterator = mParents.back()->getElement().begin();
+    auto endIterator = mParents.back()->getElement().end();
+    ++mParents.back()->mElementIndex;
     // iterators don't survive copy so have to move the iterator to the next element index
-    for (int ii = 0; ii < parents.back()->elementIndex; ++ii) {
+    for (std::size_t ii = 0; ii < mParents.back()->mElementIndex; ++ii) {
         ++elementIterator;
         if (elementIterator == endIterator) {
-            current.reset();
+            mCurrent->clear();
+            return;
         }
     }
     // Now find the next valid element
     while (elementIterator != endIterator) {
         if (isElement(*elementIterator)) {
-            current = std::make_shared<jsonElement>(*elementIterator, elementIterator.name());
+            mCurrent = std::make_shared<JsonElement>(*elementIterator, elementIterator.key());
             return;
         }
         ++elementIterator;
-        ++parents.back()->elementIndex;
+        ++mParents.back()->mElementIndex;
     }
-    current.reset();
+    mCurrent->clear();
 }
 
-void jsonReaderElement::moveToNextSibling(const std::string& siblingName)
+void JsonReaderElement::moveToNextSibling(const std::string& siblingName)
 {
     if (!isValid()) {
         return;
     }
-    if (siblingName == current->name) {
-        ++current->arrayIndex;
-        while (current->arrayIndex < current->count()) {
-            if (!current->getElement().empty()) {
+    if (siblingName == mCurrent->mName) {
+        ++mCurrent->mArrayIndex;
+        while (mCurrent->mArrayIndex < mCurrent->count()) {
+            if (!isJsonNodeEmpty(mCurrent->getElement())) {
                 return;
             }
-            ++current->arrayIndex;
+            ++mCurrent->mArrayIndex;
         }
-        current.reset();
+        mCurrent->clear();
+    } else if (mParents.empty()) {
+        mCurrent->clear();
     } else {
-        if (parents.back()->getElement().isMember(siblingName)) {
-            if (isElement(parents.back()->getElement()[siblingName])) {
-                current = std::make_shared<jsonElement>(parents.back()->getElement()[siblingName],
-                                                        siblingName);
+        if (mParents.back()->getElement().contains(siblingName)) {
+            if (isElement(mParents.back()->getElement()[siblingName])) {
+                mCurrent = std::make_shared<JsonElement>(mParents.back()->getElement()[siblingName],
+                                                         siblingName);
                 return;
             }
         }
     }
 }
 
-void jsonReaderElement::moveToParent()
+void JsonReaderElement::moveToParent()
 {
-    if (parents.empty()) {
+    if (mParents.empty()) {
         return;
     }
-    current = parents.back();
-    parents.pop_back();
+    mCurrent = mParents.back();
+    mParents.pop_back();
 }
 
-std::shared_ptr<readerElement> jsonReaderElement::nextSibling() const
+std::shared_ptr<ReaderElement> JsonReaderElement::nextSibling() const
 {
     auto newElement = clone();
     newElement->moveToNextSibling();
     return newElement;
 }
 
-std::shared_ptr<readerElement> jsonReaderElement::nextSibling(const std::string& siblingName) const
+std::shared_ptr<ReaderElement> JsonReaderElement::nextSibling(const std::string& siblingName) const
 {
     auto newElement = clone();
     newElement->moveToNextSibling(siblingName);
     return newElement;
 }
 
-void jsonReaderElement::bookmark()
+void JsonReaderElement::bookmark()
 {
-    bookmarks.push_back(std::static_pointer_cast<jsonReaderElement>(clone()));
+    mBookmarks.push_back(std::static_pointer_cast<JsonReaderElement>(clone()));
 }
 
-void jsonReaderElement::restore()
+void JsonReaderElement::restore()
 {
-    if (bookmarks.empty()) {
+    if (mBookmarks.empty()) {
         return;
     }
-    parents = bookmarks.back()->parents;
-    current = bookmarks.back()->current;
-    bookmarks.pop_back();
+    mParents = mBookmarks.back()->mParents;
+    mCurrent = mBookmarks.back()->mCurrent;
+    mBookmarks.pop_back();
 }
 
-bool isAttribute(const Json::Value& testValue)
+namespace {
+
+bool isAttribute(const JsonValue& testValue)
 {
-    if (testValue.empty()) {
+    if (testValue.is_object()) {
         return false;
     }
-    if (testValue.isObject()) {
+    if (testValue.is_array()) {
         return false;
     }
-    if (testValue.isArray()) {
-        return false;
-    }
-    return true;
+    return !testValue.is_null();
 }
 
-bool isElement(const Json::Value& testValue)
+bool isElement(const JsonValue& testValue)
 {
-    if (testValue.empty()) {
+    if (testValue.is_null()) {
         return false;
     }
 
-    if (testValue.isObject()) {
-        return true;
+    if (testValue.is_object()) {
+        return !testValue.empty();
     }
-    if (testValue.isArray()) {
-        return true;
+    if (testValue.is_array()) {
+        return !testValue.empty();
     }
 
     return false;
 }
+
+}  // namespace

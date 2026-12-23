@@ -9,13 +9,16 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   cpplint:
     runs-on: ubuntu-latest
     container: helics/buildenv:cpplint
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     - name: Run cpplint
       run: cpplint --exclude=src/fmi/FMI2 --counting=detailed --recursive src tests 
 
@@ -25,7 +28,10 @@ jobs:
     container: helics/buildenv:clang-extra-tools
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2
+        submodules: recursive
     - name: Run clang-tidy on changed files
       shell: bash
       run: |

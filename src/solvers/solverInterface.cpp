@@ -288,7 +288,7 @@ static const std::map<std::string, int> solverFlagMap{{"filecapture", fileCaptur
 
 void SolverInterface::setFlag(const std::string& flag, bool val)
 {
-    auto flgInd = mapFind(solverFlagMap, flag, -60);
+    auto flgInd = gmlc::utilities::mapFind(solverFlagMap, flag, -60);
     if (flgInd > -32) {
         if (flgInd > 0) {
             flags.set(flgInd, val);
@@ -383,7 +383,7 @@ void SolverInterface::setApproximation(const std::string& approx)
 
 bool SolverInterface::getFlag(const std::string& flag) const
 {
-    auto flgInd = mapFind(solverFlagMap, flag, -60);
+    auto flgInd = gmlc::utilities::mapFind(solverFlagMap, flag, -60);
     if (flgInd > -32) {
         if (flgInd > 0) {
             return flags[flgInd];

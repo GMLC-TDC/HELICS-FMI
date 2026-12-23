@@ -7,7 +7,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "FmiHelics.hpp"
 
-#include <fmt/format.h>
+#include <format>
 #include <unordered_map>
 
 namespace helicsfmi {
@@ -55,7 +55,7 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
             auto val = fmiObj->get<fmi2Boolean>(var);
             pub.publish(val != fmi2False);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("publishing {} to {}", val, pub.getName()));
+                fmiObj->logMessage("data", std::format("publishing {} to {}", val, pub.getName()));
             }
         } break;
         case fmi_variable_type::integer:
@@ -63,7 +63,7 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
             auto val = fmiObj->get<std::int64_t>(var);
             pub.publish(val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("publishing {} to {}", val, pub.getName()));
+                fmiObj->logMessage("data", std::format("publishing {} to {}", val, pub.getName()));
             }
         } break;
         case fmi_variable_type::real:
@@ -71,7 +71,7 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
             auto val = fmiObj->get<double>(var);
             pub.publish(val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("publishing {} to {}", val, pub.getName()));
+                fmiObj->logMessage("data", std::format("publishing {} to {}", val, pub.getName()));
             }
         } break;
         case fmi_variable_type::string:
@@ -79,7 +79,7 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
             auto val = fmiObj->get<std::string_view>(var);
             pub.publish(val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("publishing {} to {}", val, pub.getName()));
+                fmiObj->logMessage("data", std::format("publishing {} to {}", val, pub.getName()));
             }
         } break;
     }
@@ -96,7 +96,7 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
             auto val = inp.getValue<fmi2Boolean>();
             fmiObj->set(var, val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("received {} for {}", val, inp.getName()));
+                fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
             }
         } break;
         case fmi_variable_type::integer:
@@ -104,7 +104,7 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
             auto val = inp.getValue<fmi2Integer>();
             fmiObj->set(var, val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("received {} for {}", val, inp.getName()));
+                fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
             }
         } break;
         case fmi_variable_type::real:
@@ -112,7 +112,7 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
             auto val = inp.getValue<fmi2Real>();
             fmiObj->set(var, val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("received {} for {}", val, inp.getName()));
+                fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
             }
         } break;
         case fmi_variable_type::string:
@@ -120,7 +120,7 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
             auto val = inp.getValue<std::string>();
             fmiObj->set(var, val);
             if (logValues) {
-                fmiObj->logMessage("data", fmt::format("received {} for {}", val, inp.getName()));
+                fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
             }
         } break;
     }

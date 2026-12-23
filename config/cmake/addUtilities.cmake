@@ -20,8 +20,6 @@ if(NOT TARGET gmlc::utilities)
     hide_variable(GMLC_UTILITIES_STATIC_LIB)
     hide_variable(GMLC_UTILITIES_CLANG_TIDY_OPTIONS)
 
-    target_compile_definitions(gmlc_utilities PUBLIC USE_STD_STRING_VIEW=1)
-
     set_target_properties(gmlc_utilities PROPERTIES FOLDER Extern)
     if(NOT ${PROJECT_NAME}_DISABLE_BOOST)
         target_include_directories(

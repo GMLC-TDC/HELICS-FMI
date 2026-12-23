@@ -64,9 +64,9 @@ namespace solvers {
         virtual void set(const std::string& param, double val) override;
         virtual double get(const std::string& param) const override;
         // declare friend some helper functions
-        friend int cvodeFunc(realtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
+        friend int cvodeFunc(sunrealtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
 
-        friend int cvodeJac(realtype time,
+        friend int cvodeJac(sunrealtype time,
                             N_Vector state,
                             N_Vector dstate_dt,
                             SUNMatrix J,
@@ -75,7 +75,7 @@ namespace solvers {
                             N_Vector tmp2,
                             N_Vector tmp3);
 
-        friend int cvodeRootFunc(realtype time, N_Vector state, realtype* gout, void* user_data);
+        friend int cvodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data);
 
       protected:
         void loadMaskElements();

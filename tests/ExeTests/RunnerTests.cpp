@@ -13,7 +13,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include <filesystem>
-#include <fmt/format.h>
+#include <format>
 #include <future>
 #include <thread>
 
@@ -207,7 +207,7 @@ TEST(runnerTests, setfieldFileJson)
     static const std::string testFile = std::string(TEST_DIR) + "test1.json";
     helics::cleanupHelicsLibrary();
     FmiRunner runner;
-    runner.parse(fmt::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
+    runner.parse(std::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
     int ret = runner.load();
     ASSERT_EQ(ret, 0);
     ret = runner.initialize();
@@ -246,7 +246,7 @@ TEST(runnerTests, setfieldFileToml)
     static const std::string testFile = std::string(TEST_DIR) + "test1.toml";
     helics::cleanupHelicsLibrary();
     FmiRunner runner;
-    runner.parse(fmt::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
+    runner.parse(std::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
     int ret = runner.load();
     ASSERT_EQ(ret, 0);
     ret = runner.initialize();
