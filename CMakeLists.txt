@@ -367,7 +367,6 @@ target_include_directories(
     helics_fmi_base
     INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
               $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/concurrency>
-              $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/utilities>
 )
 
 target_include_directories(
@@ -377,16 +376,17 @@ target_include_directories(
 include(addUnits)
 
 # -----------------------------------------------------------------------------
-# create utilities target
+# Enable HELICS executable
 # -----------------------------------------------------------------------------
 
-include(addUtilities)
-
-# -------------------------------------------------------------
-# Enable HELICS executable
-# -------------------------------------------------------------
-
 include(addHELICS)
+
+# -------------------------------------------------------------
+# Reuse HELICS's utility target for source builds. Otherwise use our pinned copy.
+# -------------------------------------------------------------
+
+include(addUtilities)
+target_link_libraries(helics_fmi_base INTERFACE gmlc::utilities)
 
 # -------------------------------------------------------------
 # load the required subdirectories
