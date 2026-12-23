@@ -39,7 +39,8 @@ else()
     find_package(
         HELICS
         ${HELICS_MINIMUM_VERSION}
-        CONFIG QUIET
+        CONFIG
+        QUIET
         HINTS
         ${HELICS_INSTALL_PATH}
         $ENV{HELICS_INSTALL_PATH}
@@ -57,8 +58,14 @@ else()
             include(helicsPackageDownload)
             if(helicscpp_POPULATED)
 
-                find_package(HELICS ${HELICS_MINIMUM_VERSION} CONFIG REQUIRED
-                             HINTS ${helicscpp_SOURCE_DIR})
+                find_package(
+                    HELICS
+                    ${HELICS_MINIMUM_VERSION}
+                    CONFIG
+                    REQUIRED
+                    HINTS
+                    ${helicscpp_SOURCE_DIR}
+                )
                 set(${PROJECT_NAME}_HELICS_TARGET HELICS::helicscpp)
                 set(${PROJECT_NAME}_HELICS_TARGET_APPS HELICS::helicscpp-apps)
                 set(${PROJECT_NAME}_HELICS_EXTERNAL ON)
@@ -72,8 +79,13 @@ else()
 
 endif()
 
-if(NOT TARGET "${${PROJECT_NAME}_HELICS_TARGET}" OR NOT TARGET "${${PROJECT_NAME}_HELICS_TARGET_APPS}")
-    message(FATAL_ERROR "HELICS-FMI requires HELICS 3.7.1 or newer with the C++ and apps libraries. Set HELICS_INSTALL_PATH or enable HELICS_FMI_HELICS_SUBPROJECT.")
+if(NOT TARGET "${${PROJECT_NAME}_HELICS_TARGET}" OR NOT TARGET
+                                                    "${${PROJECT_NAME}_HELICS_TARGET_APPS}"
+)
+    message(
+        FATAL_ERROR
+            "HELICS-FMI requires HELICS 3.7.1 or newer with the C++ and apps libraries. Set HELICS_INSTALL_PATH or enable HELICS_FMI_HELICS_SUBPROJECT."
+    )
 endif()
 
 if(${PROJECT_NAME}_HELICS_EXTERNAL)

@@ -1,4 +1,12 @@
-foreach(deprecated_option IN ITEMS BUILD_CVODES BUILD_IDAS BUILD_IDA BUILD_KINSOL EXAMPLES_ENABLE_C EXAMPLES_ENABLE_CXX)
+foreach(
+    deprecated_option IN
+    ITEMS BUILD_CVODES
+          BUILD_IDAS
+          BUILD_IDA
+          BUILD_KINSOL
+          EXAMPLES_ENABLE_C
+          EXAMPLES_ENABLE_CXX
+)
     unset(${deprecated_option} CACHE)
 endforeach()
 set(SUNDIALS_ENABLE_CVODES OFF CACHE INTERNAL "")

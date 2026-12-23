@@ -15,8 +15,10 @@
 if(NOT TARGET GTest::gtest)
     set(gtest_force_shared_crt ON CACHE INTERNAL "")
     set(INSTALL_GTEST OFF CACHE INTERNAL "")
-    add_subdirectory("${PROJECT_SOURCE_DIR}/ThirdParty/googletest"
-                     "${PROJECT_BINARY_DIR}/ThirdParty/googletest" EXCLUDE_FROM_ALL)
+    add_subdirectory(
+        "${PROJECT_SOURCE_DIR}/ThirdParty/googletest" "${PROJECT_BINARY_DIR}/ThirdParty/googletest"
+        EXCLUDE_FROM_ALL
+    )
 endif()
 if(NOT MSVC)
     # target_Compile_options(gtest PRIVATE "-Wno-undef") target_Compile_options(gmock PRIVATE

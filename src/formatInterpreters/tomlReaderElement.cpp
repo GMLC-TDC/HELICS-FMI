@@ -8,6 +8,7 @@
 
 #include "gmlc/utilities/stringConversion.h"
 #include "tomlElement.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <fstream>

@@ -21,7 +21,10 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND MSVC_VERSION GREATER_EQUAL 1930)
     )
     set(HELICS_CPP_SHA 789b8d1a46b64cb2f2a36bfce01984e97da96704479bddab2c98da3d82d48b46)
 else()
-    message(FATAL_ERROR "The HELICS C++ SDK download requires 64-bit MSVC 2022 or newer. Use HELICS_FMI_HELICS_SUBPROJECT on other platforms.")
+    message(
+        FATAL_ERROR
+            "The HELICS C++ SDK download requires 64-bit MSVC 2022 or newer. Use HELICS_FMI_HELICS_SUBPROJECT on other platforms."
+    )
 endif()
 
 include(FetchContent)

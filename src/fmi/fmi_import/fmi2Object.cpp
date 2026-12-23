@@ -13,8 +13,7 @@ fmi2Object::fmi2Object(const std::string& fmuname,
                        fmi2Component cmp,
                        std::shared_ptr<const FmiInfo> keyInfo,
                        std::shared_ptr<const fmiCommonFunctions> comFunc):
-    comp(cmp),
-    info(std::move(keyInfo)), commonFunctions(std::move(comFunc)), name(fmuname)
+    comp(cmp), info(std::move(keyInfo)), commonFunctions(std::move(comFunc)), name(fmuname)
 {
 }
 

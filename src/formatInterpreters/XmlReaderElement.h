@@ -7,6 +7,7 @@
 #pragma once
 
 #include "readerElement.h"
+
 #include <memory>
 #include <pugixml.hpp>
 #include <string>

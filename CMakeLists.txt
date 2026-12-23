@@ -13,7 +13,11 @@ cmake_minimum_required(VERSION 3.28...4.2)
 # installation on a system doesn't set VCPKG_ROOT, so setting it should be like an opt-in for users
 option(HELICS_FMI_DISABLE_VCPKG "Force CMake to ignore VCPKG_ROOT even if it is set" OFF)
 mark_as_advanced(HELICS_FMI_DISABLE_VCPKG)
-if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE AND NOT HELICS_FMI_DISABLE_VCPKG AND NOT HELICS_DISABLE_VCPKG)
+if(DEFINED ENV{VCPKG_ROOT}
+   AND NOT DEFINED CMAKE_TOOLCHAIN_FILE
+   AND NOT HELICS_FMI_DISABLE_VCPKG
+   AND NOT HELICS_DISABLE_VCPKG
+)
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
 endif()
 
@@ -239,7 +243,9 @@ if(NOT HELICS_DISABLE_GIT_OPERATIONS)
         submod_update(ThirdParty/pugixml)
     endif()
 
-    if(HELICS_FMI_BUILD_TESTS AND NOT EXISTS "${PROJECT_SOURCE_DIR}/ThirdParty/googletest/CMakeLists.txt")
+    if(HELICS_FMI_BUILD_TESTS AND NOT EXISTS
+                                  "${PROJECT_SOURCE_DIR}/ThirdParty/googletest/CMakeLists.txt"
+    )
         submod_update(ThirdParty/googletest)
     endif()
 

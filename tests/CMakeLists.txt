@@ -34,7 +34,8 @@ add_subdirectory(FmiTests)
 add_subdirectory(HelicsFmiTests)
 
 foreach(test_target IN ITEMS fmi-tests helics_fmi-tests helics_fmi_executable-tests
-                             helics_fmi_fail_executable-tests)
+                             helics_fmi_fail_executable-tests
+)
     add_dependencies(${test_target} helics_fmi_reference_fmus)
 endforeach()
 add_dependencies(helics_fmi_executable-tests helics-fmi)

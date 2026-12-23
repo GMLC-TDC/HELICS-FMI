@@ -76,8 +76,7 @@ fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_librar
 }
 
 fmiModelExchangeFunctions::fmiModelExchangeFunctions(
-    std::shared_ptr<boost::dll::shared_library> slib):
-    lib(std::move(slib))
+    std::shared_ptr<boost::dll::shared_library> slib): lib(std::move(slib))
 {
     fmi2EnterEventMode = lib->get<fmi2EnterEventModeTYPE>("fmi2EnterEventMode");
     fmi2NewDiscreteStates = lib->get<fmi2NewDiscreteStatesTYPE>("fmi2NewDiscreteStates");

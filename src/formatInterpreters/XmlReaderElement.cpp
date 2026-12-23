@@ -9,6 +9,7 @@
 #include "gmlc/utilities/stringConversion.h"
 #include "gmlc/utilities/stringOps.h"
 #include "gmlc/utilities/string_viewConversion.h"
+
 #include <iostream>
 #include <memory>
 #include <string>

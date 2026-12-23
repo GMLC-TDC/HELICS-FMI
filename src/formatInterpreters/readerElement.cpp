@@ -7,6 +7,7 @@
 #include "readerElement.h"
 
 #include "gmlc/utilities/stringConversion.h"
+
 #include <string>
 #include <utility>
 

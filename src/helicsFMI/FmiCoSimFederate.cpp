@@ -23,8 +23,7 @@ namespace helicsfmi {
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 CoSimFederate::CoSimFederate(std::string_view name,
                              const std::string& configFile,
-                             const helics::FederateInfo& fedInfo):
-    fed(name, fedInfo)
+                             const helics::FederateInfo& fedInfo): fed(name, fedInfo)
 {
     loadFromFile(configFile);
 }
@@ -33,7 +32,7 @@ CoSimFederate::CoSimFederate(std::string_view name,
                              std::shared_ptr<fmi2CoSimObject> obj,
                              const helics::FederateInfo& fedInfo,
                              const std::string& configFile)
-try : fed(name, fedInfo), cs(std::move(obj)) {
+try: fed(name, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {
@@ -44,8 +43,7 @@ catch (const std::exception& e) {
 CoSimFederate::CoSimFederate(std::string_view name,
                              helics::CoreApp& core,
                              const std::string& configFile,
-                             const helics::FederateInfo& fedInfo):
-    fed(name, core, fedInfo)
+                             const helics::FederateInfo& fedInfo): fed(name, core, fedInfo)
 {
     loadFromFile(configFile);
 }
@@ -55,7 +53,7 @@ CoSimFederate::CoSimFederate(std::string_view name,
                              helics::CoreApp& core,
                              const helics::FederateInfo& fedInfo,
                              const std::string& configFile)
-try : fed(name, core, fedInfo), cs(std::move(obj)) {
+try: fed(name, core, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {

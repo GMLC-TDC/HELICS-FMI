@@ -333,8 +333,8 @@ namespace solvers {
         }
         auto* sd = static_cast<sundialsInterface*>(user_data);
         std::string message = "SUNDIALS ERROR(" + std::to_string(error_code) + ") in " +
-            std::string(file) + ":" + std::to_string(line) + " function " +
-            std::string(function) + "::" + std::string(msg);
+            std::string(file) + ":" + std::to_string(line) + " function " + std::string(function) +
+            "::" + std::string(msg);
         sd->logMessage(error_code, message);
     }
 

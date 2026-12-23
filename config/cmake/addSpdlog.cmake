@@ -16,8 +16,8 @@ if(NOT TARGET spdlog::spdlog)
     mark_as_advanced(${PROJECT_NAME}_USE_EXTERNAL_SPDLOG)
 
     if(${PROJECT_NAME}_USE_EXTERNAL_SPDLOG)
-        # find spdlog somewhere on the system
-        # NOTE2: static spdlog should be built with CMAKE_POSITION_INDEPENDENT_CODE
+        # find spdlog somewhere on the system NOTE2: static spdlog should be built with
+        # CMAKE_POSITION_INDEPENDENT_CODE
         find_package(spdlog REQUIRED)
     else()
         set(SPDLOG_USE_STD_FORMAT ON CACHE INTERNAL "")

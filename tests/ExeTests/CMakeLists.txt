@@ -47,8 +47,10 @@ add_test(NAME helics_fmi_executable-tests COMMAND helics_fmi_executable-tests
 add_test(NAME helics_fmi_fail_executable-tests COMMAND helics_fmi_fail_executable-tests
                                                        --log_level=test_suite --report_level=short
 )
-set_tests_properties(helics_fmi_executable-tests helics_fmi_fail_executable-tests
-                     PROPERTIES LABELS "Continuous;Daily")
+set_tests_properties(
+    helics_fmi_executable-tests helics_fmi_fail_executable-tests PROPERTIES LABELS
+                                                                            "Continuous;Daily"
+)
 
 set_target_properties(helics_fmi_executable-tests PROPERTIES FOLDER tests)
 

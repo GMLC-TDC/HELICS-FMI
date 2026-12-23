@@ -396,10 +396,10 @@ namespace solvers {
         icCount = 0;
         double tret;
         int retval = ARKodeEvolve(solverMem,
-                                   tStop,
-                                   state,
-                                   &tret,
-                                   (stepMode == step_mode::normal) ? ARK_NORMAL : ARK_ONE_STEP);
+                                  tStop,
+                                  state,
+                                  &tret,
+                                  (stepMode == step_mode::normal) ? ARK_NORMAL : ARK_ONE_STEP);
         tReturn = tret;
         check_flag(&retval, "ARKodeSolve", 1, false);
 

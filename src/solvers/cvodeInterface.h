@@ -75,7 +75,8 @@ namespace solvers {
                             N_Vector tmp2,
                             N_Vector tmp3);
 
-        friend int cvodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data);
+        friend int
+            cvodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data);
 
       protected:
         void loadMaskElements();

@@ -8,8 +8,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helicsFmiRunner.hpp"
 
 #include "fmi/fmi_import/fmiImport.h"
-#include "formatInterpreters/jsonReaderElement.h"
 #include "formatInterpreters/XmlReaderElement.h"
+#include "formatInterpreters/jsonReaderElement.h"
 #include "formatInterpreters/tomlReaderElement.h"
 #include "helics-fmi/helics-fmi-config.h"
 #include "helics/application_api/BrokerApp.hpp"

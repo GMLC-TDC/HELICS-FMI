@@ -38,7 +38,7 @@ jobs:
       - image: helics/buildenv:gcc14-builder
     environment:
       CMAKE_FLAGS: '-DCMAKE_CXX_FLAGS="-fsanitize=thread -g -O1 " -DCMAKE_C_FLAGS="-fsanitize=thread -g -O1 " -DHELICS_FMI_BUILD_TESTS=ON -DHELICS_ZMQ_SUBPROJECT=ON  -DHELICS_ZMQ_FORCE_SUBPROJECT=ON  -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON'
-      TSAN_OPTIONS: 'second_deadlock_stack=1 suppressions=/root/project/.circleci/tsan_suppression.txt history_size=4'
+      TSAN_OPTIONS: "second_deadlock_stack=1 suppressions=/root/project/.circleci/tsan_suppression.txt history_size=4"
 
     steps:
       - checkout
@@ -51,8 +51,8 @@ jobs:
       - image: helics/buildenv:gcc14-builder
     environment:
       CMAKE_FLAGS: '-DCMAKE_CXX_FLAGS="-ggdb -fsanitize=address -fno-omit-frame-pointer -static-libstdc++ -static-libasan -lrt -g -O1 "  -DCMAKE_C_FLAGS="-ggdb -fsanitize=address -fno-omit-frame-pointer -g -O1 " -DHELICS_FMI_BUILD_TESTS=ON -DHELICS_ZMQ_SUBPROJECT=ON  -DHELICS_ZMQ_FORCE_SUBPROJECT=ON -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON'
-      ASAN_OPTIONS: 'alloc_dealloc_mismatch=0'
-      LSAN_OPTIONS: 'suppressions=/root/project/.circleci/leak_suppression_gcc.txt'
+      ASAN_OPTIONS: "alloc_dealloc_mismatch=0"
+      LSAN_OPTIONS: "suppressions=/root/project/.circleci/leak_suppression_gcc.txt"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -64,9 +64,9 @@ jobs:
       - image: helics/buildenv:sanitizers-22
     environment:
       CMAKE_FLAGS: '-DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_FLAGS="-fsanitize=undefined,address -lc++ -lc++abi -fsanitize-address-use-after-scope -fsanitize-ignorelist=/root/project/.circleci/asan_suppression.txt -Wno-unused-command-line-argument -fno-omit-frame-pointer -g -O1 " -DCMAKE_C_FLAGS="-fsanitize=undefined,address -fsanitize-address-use-after-scope -fsanitize-ignorelist=/root/project/.circleci/asan_suppression.txt -Wno-unused-command-line-argument -fno-omit-frame-pointer -g -O1 " -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DHELICS_ZMQ_SUBPROJECT=ON  -DHELICS_ZMQ_FORCE_SUBPROJECT=ON'
-      LSAN_OPTIONS: 'suppressions=/root/project/.circleci/leak_suppression.txt'
-      UBSAN_OPTIONS: 'print_stacktrace=1 suppressions=/root/project/.circleci/ubsan_suppression.txt'
-      ASAN_OPTIONS: 'alloc_dealloc_mismatch=0'
+      LSAN_OPTIONS: "suppressions=/root/project/.circleci/leak_suppression.txt"
+      UBSAN_OPTIONS: "print_stacktrace=1 suppressions=/root/project/.circleci/ubsan_suppression.txt"
+      ASAN_OPTIONS: "alloc_dealloc_mismatch=0"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -90,7 +90,7 @@ jobs:
       - image: helics/buildenv:sanitizers-22
     environment:
       CMAKE_FLAGS: '-DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_FLAGS="-fsanitize=thread -nostdinc++ -nostdlib++ -L/root/develop/libcxx_tsan/lib -lc++ -lc++abi -I/root/develop/libcxx_tsan/include -I/root/develop/libcxx_tsan/include/c++/v1 -Wno-unused-command-line-argument -fno-omit-frame-pointer -g -O2 -Wl,-rpath,/root/develop/libcxx_tsan/lib" -DCMAKE_C_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -g -O2 " -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DHELICS_ZMQ_SUBPROJECT=ON -DHELICS_ZMQ_FORCE_SUBPROJECT=ON'
-      TSAN_OPTIONS: 'suppressions=/root/project/.circleci/tsan_suppression.txt'
+      TSAN_OPTIONS: "suppressions=/root/project/.circleci/tsan_suppression.txt"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -101,7 +101,7 @@ jobs:
     docker:
       - image: helics/buildenv:gcc14-builder
     environment:
-      CMAKE_FLAGS: '-DHELICS_FMI_EXTRA_COMPILE_FLAGS=-Wredundant-tags -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON'
+      CMAKE_FLAGS: "-DHELICS_FMI_EXTRA_COMPILE_FLAGS=-Wredundant-tags -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -114,7 +114,7 @@ jobs:
     docker:
       - image: helics/buildenv:gcc15-builder
     environment:
-      CMAKE_FLAGS: '-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON'
+      CMAKE_FLAGS: "-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -125,7 +125,7 @@ jobs:
     docker:
       - image: helics/buildenv:clang20-builder
     environment:
-      CMAKE_FLAGS: '-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DCMAKE_CXX_STANDARD=23'
+      CMAKE_FLAGS: "-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DCMAKE_CXX_STANDARD=23"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -136,7 +136,7 @@ jobs:
     docker:
       - image: helics/buildenv:clang22-builder
     environment:
-      CMAKE_FLAGS: '-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DCMAKE_CXX_STANDARD=26'
+      CMAKE_FLAGS: "-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DCMAKE_CXX_STANDARD=26"
     steps:
       - checkout
       - run: git submodule update --init --recursive
@@ -181,7 +181,7 @@ workflows:
   nightly:
     triggers:
       - schedule:
-          cron: '0 8 * * *'
+          cron: "0 8 * * *"
           filters:
             branches:
               only:
