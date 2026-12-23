@@ -364,9 +364,8 @@ endif()
 # global include directories
 # -------------------------------------------------------------
 target_include_directories(
-    helics_fmi_base
-    INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
-              $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/concurrency>
+    helics_fmi_base INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+                              $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/ThirdParty/concurrency>
 )
 
 target_include_directories(
