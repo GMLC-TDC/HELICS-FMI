@@ -11,7 +11,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "gmlc/utilities/stringConversion.h"
 #include "units/units.hpp"
 
+#include <map>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 using gmlc::utilities::convertToLowerCase;
 

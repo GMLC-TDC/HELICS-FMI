@@ -16,9 +16,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <boost/dll/import.hpp>
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
+#include <cstdio>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
+#include <string>
+#include <utility>
 
 using path = std::filesystem::path;
 

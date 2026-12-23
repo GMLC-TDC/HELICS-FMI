@@ -15,6 +15,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <future>
+#include <string>
 #include <thread>
 
 using ::testing::HasSubstr;

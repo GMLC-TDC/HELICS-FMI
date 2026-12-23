@@ -17,7 +17,10 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace helicsfmi {
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)

@@ -11,6 +11,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include <iostream>
+#include <string>
 
 static const std::string inputDir = std::string(TEST_DIR) + "/";
 

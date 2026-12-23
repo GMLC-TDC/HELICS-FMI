@@ -16,6 +16,7 @@
 #include "gmlc/utilities/stringOps.h"
 #include "gmlc/utilities/string_viewOps.h"
 
+#include <string>
 #include <unordered_map>
 #include <utility>
 

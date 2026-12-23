@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <string>
 #include <utility>
+#include <vector>
 
 static constexpr double local_pi = 3.141592653589793;
 static const double local_nan = std::nan("0");

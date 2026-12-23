@@ -20,8 +20,11 @@
 #include <algorithm>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <new>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace griddyn {
 namespace solvers {

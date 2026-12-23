@@ -8,6 +8,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "FmiHelics.hpp"
 
 #include <format>
+#include <string>
 #include <unordered_map>
 
 namespace helicsfmi {

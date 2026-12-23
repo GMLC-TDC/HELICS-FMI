@@ -28,6 +28,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <memory>
+#include <string>
 
 namespace griddyn {
 namespace solvers {

@@ -13,6 +13,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <filesystem>
 #include <format>
 #include <future>
+#include <iostream>
+#include <string>
 #include <thread>
 
 static const std::string fmuName = "Feedthrough";

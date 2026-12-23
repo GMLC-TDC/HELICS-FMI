@@ -14,6 +14,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <future>
+#include <string>
 
 static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + "Resource.fmu";
 

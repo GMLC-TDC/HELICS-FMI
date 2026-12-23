@@ -40,16 +40,19 @@ add_dependencies(
 set_target_properties(helics_fmi_reference_fmus PROPERTIES FOLDER "FMUs")
 
 # The upstream FMI 2 state masks trigger C5287 with recent MSVC versions.
-if(MSVC)
-    foreach(
-        reference_fmu
-        BouncingBall
-        Dahlquist
-        Feedthrough
-        Stair
-        VanDerPol
-        Resource
-    )
+foreach(
+    reference_fmu
+    BouncingBall
+    Dahlquist
+    Feedthrough
+    Stair
+    VanDerPol
+    Resource
+)
+    if(MSVC)
         target_compile_options(${reference_fmu} PRIVATE /wd5287)
-    endforeach()
-endif()
+    elseif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+        # Reference-FMUs also contains legacy C declarations without prototypes.
+        target_compile_options(${reference_fmu} PRIVATE -Wno-error=strict-prototypes)
+    endif()
+endforeach()
