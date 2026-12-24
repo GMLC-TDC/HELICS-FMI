@@ -305,7 +305,8 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
         fmiVersion = std::stod(versionFind->second);
     }
     if (reader->hasAttribute("numberOfEventIndicators")) {
-        eventIndicators = static_cast<int>(reader->getAttribute("numberOfEventIndicators").getInt());
+        eventIndicators =
+            static_cast<int>(reader->getAttribute("numberOfEventIndicators").getInt());
     }
     if (reader->hasElement("ModelExchange")) {
         capabilities.set(modelExchangeCapable, true);

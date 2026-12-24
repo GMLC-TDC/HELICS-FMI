@@ -6,8 +6,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
 #include "fmi/fmi_import/fmiObjects.h"
-#include "gtest/gtest.h"
 
+#include "gtest/gtest.h"
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -77,28 +77,29 @@ TEST(wrapper, derivativeCallsUseSelectedReferences)
     auto common = std::make_shared<fmiCommonFunctions>();
     auto cs = std::make_shared<fmiCoSimFunctions>();
     int calls = 0;
-    cs->fmi2SetRealInputDerivatives = [&](auto, const auto* refs, size_t n,
-                                         const auto* orders, const auto* values) {
-        ++calls;
-        EXPECT_EQ(n, 2U);
-        EXPECT_EQ(refs[0], 7U);
-        EXPECT_EQ(refs[1], 9U);
-        EXPECT_EQ(orders[0], 2);
-        EXPECT_EQ(orders[1], 2);
-        EXPECT_DOUBLE_EQ(values[1], 3.0);
-        return fmi2OK;
-    };
-    cs->fmi2GetRealOutputDerivatives = [&](auto, const auto* refs, size_t n,
-                                          const auto* orders, auto* values) {
-        ++calls;
-        EXPECT_EQ(n, 1U);
-        EXPECT_EQ(refs[0], 8U);
-        EXPECT_EQ(orders[0], 1);
-        values[0] = 6.0;
-        return fmi2OK;
-    };
+    cs->fmi2SetRealInputDerivatives =
+        [&](auto, const auto* refs, size_t n, const auto* orders, const auto* values) {
+            ++calls;
+            EXPECT_EQ(n, 2U);
+            EXPECT_EQ(refs[0], 7U);
+            EXPECT_EQ(refs[1], 9U);
+            EXPECT_EQ(orders[0], 2);
+            EXPECT_EQ(orders[1], 2);
+            EXPECT_DOUBLE_EQ(values[1], 3.0);
+            return fmi2OK;
+        };
+    cs->fmi2GetRealOutputDerivatives =
+        [&](auto, const auto* refs, size_t n, const auto* orders, auto* values) {
+            ++calls;
+            EXPECT_EQ(n, 1U);
+            EXPECT_EQ(refs[0], 8U);
+            EXPECT_EQ(orders[0], 1);
+            values[0] = 6.0;
+            return fmi2OK;
+        };
     fmi2CoSimObject object("mock", nullptr, info, common, cs);
-    object.setInputVariables(std::vector<std::string>{"Float64_continuous_input", "Float64_discrete_input"});
+    object.setInputVariables(
+        std::vector<std::string>{"Float64_continuous_input", "Float64_discrete_input"});
     object.setOutputVariables(std::vector<std::string>{"Float64_continuous_output"});
     const fmi2Real input[]{2.0, 3.0};
     fmi2Real output{};
@@ -115,15 +116,27 @@ TEST(wrapper, modelExchangeInitializationAndEvents)
     auto common = std::make_shared<fmiCommonFunctions>();
     auto me = std::make_shared<fmiModelExchangeFunctions>();
     std::vector<int> calls;
-    common->fmi2EnterInitializationMode = [&](auto) { calls.push_back(1); return fmi2OK; };
-    common->fmi2ExitInitializationMode = [&](auto) { calls.push_back(2); return fmi2OK; };
+    common->fmi2EnterInitializationMode = [&](auto) {
+        calls.push_back(1);
+        return fmi2OK;
+    };
+    common->fmi2ExitInitializationMode = [&](auto) {
+        calls.push_back(2);
+        return fmi2OK;
+    };
     me->fmi2NewDiscreteStates = [&](auto, auto* event) {
         calls.push_back(3);
         event->newDiscreteStatesNeeded = calls.size() == 3 ? fmi2True : fmi2False;
         return fmi2OK;
     };
-    me->fmi2EnterContinuousTimeMode = [&](auto) { calls.push_back(4); return fmi2OK; };
-    me->fmi2EnterEventMode = [&](auto) { calls.push_back(5); return fmi2OK; };
+    me->fmi2EnterContinuousTimeMode = [&](auto) {
+        calls.push_back(4);
+        return fmi2OK;
+    };
+    me->fmi2EnterEventMode = [&](auto) {
+        calls.push_back(5);
+        return fmi2OK;
+    };
     fmi2ModelExchangeObject object("mock", nullptr, info, common, me);
     object.setMode(FmuMode::CONTINUOUS_TIME);
     EXPECT_EQ(calls, (std::vector<int>{1, 2, 3, 3, 4}));

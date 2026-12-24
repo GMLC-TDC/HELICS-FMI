@@ -293,13 +293,14 @@ void fmi2Object::getDirectionalDerivative(const fmi2ValueReference vUnknown_ref[
 fmi2Real fmi2Object::getPartialDerivative(int index_x, int index_y, double deltax)
 {
     double deltay{};
-    auto ret = commonFunctions->fmi2GetDirectionalDerivative(comp,
-                                                  &(info->getVariableInfo(index_x).valueRef),
-                                                  1,
-                                                  &(info->getVariableInfo(index_y).valueRef),
-                                                  1,
-                                                  &deltax,
-                                                  &deltay);
+    auto ret =
+        commonFunctions->fmi2GetDirectionalDerivative(comp,
+                                                      &(info->getVariableInfo(index_x).valueRef),
+                                                      1,
+                                                      &(info->getVariableInfo(index_y).valueRef),
+                                                      1,
+                                                      &deltax,
+                                                      &deltay);
     handleNonOKReturnValues(ret);
     return deltay;
 }
