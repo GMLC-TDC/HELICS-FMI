@@ -334,14 +334,13 @@ std::unique_ptr<fmi2ModelExchangeObject>
             makeCallbackFunctions();
         }
         const auto location = resourceUrl(resourceDir);
-        auto* comp =
-            baseFunctions.fmi2Instantiate(name.c_str(),
-                                          fmi2ModelExchange,
-                                          information->getString("guid").c_str(),
-                                          location.empty() ? nullptr : location.c_str(),
-                                          callbacks.get(),
-                                          fmi2False,
-                                          fmi2False);
+        auto* comp = baseFunctions.fmi2Instantiate(name.c_str(),
+                                                   fmi2ModelExchange,
+                                                   information->getString("guid").c_str(),
+                                                   location.empty() ? nullptr : location.c_str(),
+                                                   callbacks.get(),
+                                                   fmi2False,
+                                                   fmi2False);
         if (comp == nullptr) {
             return nullptr;
         }
@@ -365,14 +364,13 @@ std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std:
             makeCallbackFunctions();
         }
         const auto location = resourceUrl(resourceDir);
-        auto* comp =
-            baseFunctions.fmi2Instantiate(name.c_str(),
-                                          fmi2CoSimulation,
-                                          information->getString("guid").c_str(),
-                                          location.empty() ? nullptr : location.c_str(),
-                                          callbacks.get(),
-                                          fmi2False,
-                                          fmi2False);
+        auto* comp = baseFunctions.fmi2Instantiate(name.c_str(),
+                                                   fmi2CoSimulation,
+                                                   information->getString("guid").c_str(),
+                                                   location.empty() ? nullptr : location.c_str(),
+                                                   callbacks.get(),
+                                                   fmi2False,
+                                                   fmi2False);
         if (comp == nullptr) {
             return nullptr;
         }
