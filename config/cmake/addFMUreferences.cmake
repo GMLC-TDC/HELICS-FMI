@@ -10,8 +10,8 @@
 set(CMAKE_SUPPRESS_DEVELOPER_WARNINGS 1 CACHE INTERNAL "")
 # The importer and its reference tests currently exercise FMI 2.
 set(FMI_VERSION 2 CACHE STRING "FMI version for reference FMU tests" FORCE)
-# Reference-FMUs otherwise selects the host architecture on Windows, which
-# produces win64 binaries even when the importer is built for Win32.
+# Reference-FMUs otherwise selects the host architecture on Windows, which produces win64 binaries
+# even when the importer is built for Win32.
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT FMI_ARCHITECTURE)
     set(FMI_ARCHITECTURE x86 CACHE STRING "Reference FMU architecture" FORCE)
 endif()
