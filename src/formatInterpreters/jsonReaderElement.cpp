@@ -10,10 +10,9 @@
 #include "jsonElement.h"
 
 #include <cassert>
-#include <cstdio>
 #include <fstream>
+#include <iostream>
 #include <memory>
-#include <print>
 #include <sstream>
 #include <string>
 // default initialized empty string
@@ -119,13 +118,13 @@ bool JsonReaderElement::loadFile(const std::string& fileName)
             return true;
         }
 
-        std::println(stderr, "file read error in {}::{}", fileName, errs);
+        std::cerr << "file read error in " << fileName << "::" << errs << '\n';
         mDoc = nullptr;
         clear();
         return false;
     }
 
-    std::println(stderr, "unable to open file {}", fileName);
+    std::cerr << "unable to open file " << fileName << '\n';
     mDoc = nullptr;
     clear();
     return false;
@@ -141,7 +140,7 @@ bool JsonReaderElement::parse(const std::string& inputString)
         std::string errs;
         const bool parseOk = parseJsonStream(file, *mDoc, errs);
         if (!parseOk) {
-            std::println(stderr, "Read error in stream::{}", errs);
+            std::cerr << "Read error in stream::" << errs << '\n';
             mDoc = nullptr;
             clear();
             return false;
@@ -151,7 +150,7 @@ bool JsonReaderElement::parse(const std::string& inputString)
         std::istringstream jstring(inputString);
         const bool parseOk = parseJsonStream(jstring, *mDoc, errs);
         if (!parseOk) {
-            std::println(stderr, "Read error in stream::{}", errs);
+            std::cerr << "Read error in stream::" << errs << '\n';
             mDoc = nullptr;
             clear();
             return false;

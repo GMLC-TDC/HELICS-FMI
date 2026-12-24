@@ -12,26 +12,26 @@ set(utilities_sources
     functionInterpreter.cpp
     zipUtilities.cpp
     matrixCreation.cpp
-    matrixDataSparse.cpp
+    MatrixDataSparse.cpp
+    matrixOps.cpp
     helperObject.cpp
 )
 
 set(utilities_headers
-    matrixData.hpp
+    MatrixData.hpp
     matrixOps.h
-    matrixDataCompact.hpp
-    matrixDataSparse.hpp
-    matrixDataSparseSM.hpp
-    matrixDataSparse_impl.hpp
-    matrixDataTranslate.hpp
-    matrixDataContainer.hpp
-    matrixDataScale.hpp
-    matrixDataOrdered.hpp
-    matrixDataOrdering.hpp
-    matrixDataFilter.hpp
-    matrixDataCustomWriteOnly.hpp
-    matrixDataSparseSM.hpp
-    matrixDataBoost.hpp
+    MatrixDataCompact.hpp
+    MatrixDataSparse.hpp
+    MatrixDataSparseSM.hpp
+    MatrixDataSparse_impl.hpp
+    MatrixDataTranslate.hpp
+    MatrixDataContainer.hpp
+    MatrixDataScale.hpp
+    MatrixDataOrdered.hpp
+    MatrixDataOrdering.hpp
+    MatrixDataFilter.hpp
+    MatrixDataCustomWriteOnly.hpp
+    MatrixDataBoost.hpp
     functionInterpreter.h
     zipUtilities.h
     valuePredictor.hpp

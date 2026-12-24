@@ -13,6 +13,7 @@
 
 #include "sundialsInterface.h"
 
+#include <arkode/arkode_butcher_erk.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -27,21 +28,26 @@ namespace solvers {
             0;  //!< counter for the number of times the initial condition function was called
 
       private:
-        matrixDataSparse<double> a1;  //!< array structure for holding the Jacobian information
+        MatrixDataSparse<double> a1;  //!< array structure for holding the Jacobian information
 
         std::vector<double> tempState;  //!< temporary holding location for a state vector
         double maxStep = -1.0;  //!< the maximum step size to take
         double minStep = -1.0;  //!< the minimum step size to take
         double step = 0.0;  //!< the current step size
+        bool initialStepSpecified = false;
+        ARKODE_ERKTableID explicitTable = ARKODE_SOFRONIOU_SPALETTA_5_3_4;
+        bool useCompensatedSums = true;
+
+        void applyArkodeOptions();
 
       public:
         /** @brief constructor*/
         explicit arkodeInterface(const std::string& objName = "arkode");
         /** @brief alternate constructor
         @param[in] sobj  the Solvable object to connect to
-        @param[in] sMode the solverMode to solve For
+        @param[in] sMode the SolverMode to solve For
         */
-        arkodeInterface(SolvableObject* sobj, const solverMode& sMode);
+        arkodeInterface(SolvableObject* sobj, const SolverMode& sMode);
         /** @brief destructor*/
         virtual ~arkodeInterface();
 

@@ -8,9 +8,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "exeTestHelper.h"
 #include "helics-fmi/helics-fmi-config.h"
 #include "helicsFmiRunner.hpp"
+#include "temporaryFmuDirectory.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include <filesystem>
 #include <string>
 
 static const std::string inputDir = std::string(TEST_DIR) + "/";
@@ -44,11 +46,15 @@ TEST(exeTests, invalidFMU)
 
 TEST(exeTests, missingSO)
 {
+    TemporaryFmuDirectory extraction;
     const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");
 
     /**test that things run to completion with auto broker*/
-    auto out = hfmi.runAsync(std::string("--autobroker ") + inputDir + "missingSO.fmu");
+    auto out =
+        hfmi.runAsync(std::string("--autobroker --extractpath=\"") +
+                      extraction.path().generic_string() + "\" \"" + inputDir + "missingSO.fmu\"");
     EXPECT_NE(out.get(), 0);
+    EXPECT_TRUE(std::filesystem::exists(extraction.path() / "missingSO" / "modelDescription.xml"));
 }
 
 static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + "Resource.fmu";

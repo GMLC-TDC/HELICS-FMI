@@ -1,43 +1,39 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
-#include "matrixDataContainer.hpp"
+#include "MatrixDataContainer.hpp"
 
 #include <algorithm>
 #include <vector>
 
-/** @brief class implementation filter for another matrixData object
-most functions are just simple forwarding to the underlying matrixData object
+/** @brief class implementation filter for another MatrixData object
+most functions are just simple forwarding to the underlying MatrixData object
 except the assign operator, the row index is checked against a set of filtered rows
 if it is not in the filtered list it is passed through to the underlying matrix
 */
 template<class ValueT = double>
-class matrixDataFilter: public matrixDataContainer<ValueT> {
+class MatrixDataFilter: public MatrixDataContainer<ValueT> {
   private:
     std::vector<index_t> rowFilter;  //!< the vector of translations
   public:
     /** @brief constructor
      */
-    matrixDataFilter() = default;
+    MatrixDataFilter() = default;
 
-    explicit matrixDataFilter(matrixData<ValueT>& input): matrixDataContainer<ValueT>(input) {}
+    /// Construct a filtering wrapper around the supplied matrix.
+    explicit MatrixDataFilter(MatrixData<ValueT>& input): MatrixDataContainer<ValueT>(input) {}
 
+    /// Forward a matrix assignment if it passes the configured filters.
     void assign(index_t row, index_t col, ValueT num) override
     {
         bool found = std::binary_search(rowFilter.begin(), rowFilter.end(), row);
         if (!found) {
-            matrixDataContainer<ValueT>::md->assign(row, col, num);
+            MatrixDataContainer<ValueT>::md->assign(row, col, num);
         }
     }
 
@@ -55,12 +51,19 @@ class matrixDataFilter: public matrixDataContainer<ValueT> {
     }
 
     /** add a vector of filters
-    @param[in] rows  the vector of rows to filter out
+    @param[in] rows  the rows to filter out
     */
     void addFilter(std::vector<index_t>& rows)
     {
         rowFilter.reserve(rowFilter.size() + rows.size());
         rowFilter.insert(rowFilter.end(), rows.begin(), rows.end());
+#if defined(__GNUC__) && !defined(__clang__)
+#    pragma GCC diagnostic push
+#    pragma GCC diagnostic ignored "-Wstrict-overflow"
+#endif
         std::sort(rowFilter.begin(), rowFilter.end());
+#if defined(__GNUC__) && !defined(__clang__)
+#    pragma GCC diagnostic pop
+#endif
     }
 };

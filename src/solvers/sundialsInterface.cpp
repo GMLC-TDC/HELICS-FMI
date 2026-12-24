@@ -19,11 +19,11 @@
 #    include <sunlinsol/sunlinsol_klu.h>
 #endif
 
+#include "SundialsMatrixData.h"
 #include "gmlc/utilities/stringOps.h"
-#include "sundialsMatrixData.h"
+#include "utilities/MatrixDataFilter.hpp"
 #include "utilities/factoryTemplates.hpp"
 #include "utilities/matrixCreation.h"
-#include "utilities/matrixDataFilter.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -47,7 +47,7 @@ namespace solvers {
         check_flag(&retval, "SUNContext_PushErrHandler", 1);
         tolerance = 1e-8;
     }
-    sundialsInterface::sundialsInterface(SolvableObject* solveObj, const solverMode& sMode):
+    sundialsInterface::sundialsInterface(SolvableObject* solveObj, const SolverMode& sMode):
         SolverInterface(solveObj, sMode)
     {
         int retval = SUNContext_Create(SUN_COMM_NULL, &ctx);
@@ -59,7 +59,7 @@ namespace solvers {
 
     sundialsInterface::~sundialsInterface()
     {
-        // clear variables for IDA to use
+        freeLinearSolver();
         if (state != nullptr) {
             NVECTOR_DESTROY(use_omp, state);
         }
@@ -78,18 +78,22 @@ namespace solvers {
         if (types != nullptr) {
             NVECTOR_DESTROY(use_omp, types);
         }
-        if (flags[initialized_flag]) {
-            if (m_sundialsInfoFile != nullptr) {
-                fclose(m_sundialsInfoFile);
-            }
-            if (LS != nullptr) {
-                SUNLinSolFree(LS);
-            }
-            if (J != nullptr) {
-                SUNMatDestroy(J);
-            }
+        if (m_sundialsInfoFile != nullptr) {
+            fclose(m_sundialsInfoFile);
         }
         SUNContext_Free(&ctx);
+    }
+
+    void sundialsInterface::freeLinearSolver()
+    {
+        if (LS != nullptr) {
+            SUNLinSolFree(LS);
+            LS = nullptr;
+        }
+        if (J != nullptr) {
+            SUNMatDestroy(J);
+            J = nullptr;
+        }
     }
 
     std::unique_ptr<SolverInterface> sundialsInterface::clone(bool fullCopy) const
@@ -133,6 +137,7 @@ namespace solvers {
         }
         state = NVECTOR_NEW(use_omp, stateCount, ctx);
         check_flag(state, "NVECTOR_NEW", 0);
+        N_VConst(ZERO, state);
 
         if (hasDifferential(mode)) {
             if (dstate_dt != nullptr) {
@@ -224,7 +229,7 @@ namespace solvers {
     void sundialsInterface::KLUReInit([[maybe_unused]] sparse_reinit_modes sparseReInitModes)
     {
 #ifdef KLU_ENABLE
-        if (flags[dense_flag]) {
+        if (flags[dense_flag] || LS == nullptr || J == nullptr) {
             return;
         }
         switch (sparseReInitModes) {
@@ -259,14 +264,14 @@ namespace solvers {
             if ((M->indexptrs[0] != 0) || (M->indexptrs[0] > M->NNZ)) {
                 return false;
             }
-            if ((M->indexptrs[M->N] <= 0) || (M->indexptrs[M->N] >= M->NNZ)) {
+            if ((M->indexptrs[M->N] <= 0) || (M->indexptrs[M->N] > M->NNZ)) {
                 return false;
             }
         }
         return true;
     }
 
-    void matrixDataToSUNMatrix(matrixData<double>& md, SUNMatrix J, count_t svsize)
+    void matrixDataToSUNMatrix(MatrixData<double>& md, SUNMatrix J, count_t svsize)
     {
         int id = SUNMatGetID(J);
         if (id == SUNMATRIX_SPARSE) {
@@ -318,6 +323,13 @@ namespace solvers {
             assert(indval + 1 == svsize);
             M->indexptrs[indval + 1] = sz;
         } else if (id == SUNMATRIX_DENSE) {
+            auto denseMatrix = SundialsMatrixDataDense(J);
+            denseMatrix.clear();
+            md.start();
+            while (md.moreData()) {
+                const auto element = md.next();
+                denseMatrix.assign(element.row, element.col, element.data);
+            }
         }
     }
 
@@ -371,7 +383,7 @@ namespace solvers {
             a1->setColLimit(sd->svsize);
 
             if (sd->flags[useMask_flag]) {
-                matrixDataFilter<double> filterAd(*(a1));
+                MatrixDataFilter<double> filterAd(*(a1));
                 filterAd.addFilter(sd->maskElements);
                 sd->sobj->jacobianFunction(time,
                                            NVECTOR_DATA(sd->use_omp, state),
@@ -416,11 +428,13 @@ namespace solvers {
             // if it isn't the first we can use the SUNDIALS arraySparse object
             auto a1 = makeSundialsMatrixData(J);
             if (sd->flags[useMask_flag]) {
-                matrixDataFilter<double> filterAd(*a1);
+                MatrixDataFilter<double> filterAd(*a1);
                 filterAd.addFilter(sd->maskElements);
                 sd->sobj->jacobianFunction(time,
                                            NVECTOR_DATA(sd->use_omp, state),
-                                           NVECTOR_DATA(sd->use_omp, dstate_dt),
+                                           (dstate_dt != nullptr) ?
+                                               NVECTOR_DATA(sd->use_omp, dstate_dt) :
+                                               nullptr,
                                            filterAd,
                                            cj,
                                            sd->mode);
@@ -430,7 +444,9 @@ namespace solvers {
             } else {
                 sd->sobj->jacobianFunction(time,
                                            NVECTOR_DATA(sd->use_omp, state),
-                                           NVECTOR_DATA(sd->use_omp, dstate_dt),
+                                           (dstate_dt != nullptr) ?
+                                               NVECTOR_DATA(sd->use_omp, dstate_dt) :
+                                               nullptr,
                                            *a1,
                                            cj,
                                            sd->mode);
@@ -445,7 +461,7 @@ namespace solvers {
             }
         }
 /*
-matrixDataSparse<double> &a1 = sd->a1;
+MatrixDataSparse<double> &a1 = sd->a1;
 
 sd->sobj->jacobianFunction (time, NVECTOR_DATA(sd->use_omp, state), NVECTOR_DATA(sd->use_omp,
 dstate_dt), a1,cj, sd->mode); a1.sortIndexCol (); if (sd->flags[useMask_flag])

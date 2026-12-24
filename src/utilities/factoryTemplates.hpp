@@ -16,6 +16,7 @@
 
 #include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -59,8 +60,7 @@ class coreClassFactory {
         if (type.empty()) {
             return;
         }
-        auto mfind = m_factoryMap.find(type);
-        if (mfind != m_factoryMap.end()) {
+        if (m_factoryMap.contains(type)) {
             m_defaultType = type;
         }
     }
@@ -68,12 +68,7 @@ class coreClassFactory {
     /** @brief get a listing of the factory names*/
     std::vector<std::string> getFactoryNames()
     {
-        std::vector<std::string> tnames;
-        tnames.reserve(m_factoryMap.size());
-        for (auto tname : m_factoryMap) {
-            tnames.push_back(tname.first);
-        }
-        return tnames;
+        return m_factoryMap | std::views::keys | std::ranges::to<std::vector<std::string>>();
     }
 
     /** @brief create an object from a given objectType and typeName
@@ -83,7 +78,7 @@ class coreClassFactory {
     {
         auto mfind = m_factoryMap.find(typeName);
         if (mfind != m_factoryMap.end()) {
-            return m_factoryMap[typeName]->makeObject();
+            return mfind->second->makeObject();
         }
         if (!m_defaultType.empty()) {
             return m_factoryMap[m_defaultType]->makeObject();
@@ -100,7 +95,7 @@ class coreClassFactory {
     {
         auto mfind = m_factoryMap.find(typeName);
         if (mfind != m_factoryMap.end()) {
-            return m_factoryMap[typeName]->makeObject(objName);
+            return mfind->second->makeObject(objName);
         }
         if (!m_defaultType.empty()) {
             return m_factoryMap[m_defaultType]->makeObject(objName);
@@ -119,17 +114,13 @@ class coreClassFactory {
         }
         auto mfind = m_factoryMap.find(typeName);
         if (mfind != m_factoryMap.end()) {
-            return m_factoryMap[typeName];
+            return mfind->second;
         }
         return nullptr;
     }
 
     /** @brief check if a specific object category is valid*/
-    bool isValidObject(const std::string& typeName)
-    {
-        auto mfind = m_factoryMap.find(typeName);
-        return (mfind != m_factoryMap.end());
-    }
+    bool isValidObject(const std::string& typeName) { return m_factoryMap.contains(typeName); }
 
   private:
     coreClassFactory() = default;

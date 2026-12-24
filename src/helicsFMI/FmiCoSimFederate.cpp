@@ -39,7 +39,7 @@ try: fed(name, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {
-    std::cerr << "error in constructor of federate:" << e.what() << std::endl;
+    std::cerr << "error in constructor of federate:" << e.what() << '\n';
     throw;
 }
 
@@ -60,7 +60,7 @@ try: fed(name, core, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {
-    std::cerr << "error in constructor of federate2:" << e.what() << std::endl;
+    std::cerr << "error in constructor of federate2:" << e.what() << '\n';
     throw;
 }
 
@@ -108,13 +108,13 @@ void CoSimFederate::loadFMUInformation()
 
 static inline int getUnused(const std::vector<int>& usedList)
 {
-    auto ind = std::find(usedList.begin(), usedList.end(), 0);
+    auto ind = std::ranges::find(usedList, 0);
     return ind - usedList.begin();
 }
 
 static inline int findMatch(const std::vector<std::string>& list, const std::string& match)
 {
-    auto ind = std::find(list.begin(), list.end(), match);
+    auto ind = std::ranges::find(list, match);
     return ind - list.begin();
 }
 

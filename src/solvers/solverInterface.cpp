@@ -34,7 +34,7 @@ namespace solvers {
 
 }  // namespace solvers
 SolverInterface::SolverInterface(const std::string& objName): HelperObject(objName) {}
-SolverInterface::SolverInterface(SolvableObject* obj, const solverMode& sMode):
+SolverInterface::SolverInterface(SolvableObject* obj, const SolverMode& sMode):
     mode(sMode), sobj(obj)
 {
 }
@@ -51,7 +51,7 @@ void SolverInterface::cloneTo(SolverInterface* si, bool fullCopy) const
     si->setName(getName());
     si->solverLogFile = solverLogFile;
     si->printLevel = printLevel;
-    si->max_iterations = 10000;
+    si->max_iterations = max_iterations;
     auto ind = si->mode.offsetIndex;
     si->mode = mode;
     if (ind != kNullLocation) {
@@ -135,11 +135,11 @@ int SolverInterface::calcIC(double /*t0*/,
 void SolverInterface::getCurrentData() {}
 void SolverInterface::getRoots() {}
 void SolverInterface::setRootFinding(solver_index_type /*numRoots*/) {}
-void SolverInterface::setSimulationData(const solverMode& sMode)
+void SolverInterface::setSimulationData(const SolverMode& sMode)
 {
     mode = sMode;
 }
-void SolverInterface::setSimulationData(SolvableObject* obj, const solverMode& sMode)
+void SolverInterface::setSimulationData(SolvableObject* obj, const SolverMode& sMode)
 {
     mode = sMode;
     if (obj != nullptr) {
@@ -171,6 +171,8 @@ double SolverInterface::get(const std::string& param) const
         res = static_cast<double>(printLevel);
     } else if (param == "tolerance") {
         res = tolerance;
+    } else if (param == "maxiterations") {
+        res = static_cast<double>(max_iterations);
     } else {
         return HelperObject::get(param);
     }
@@ -240,6 +242,8 @@ void SolverInterface::set(const std::string& param, double val)
         mode.pairedOffsetIndex = static_cast<solver_index_type>(val);
     } else if (param == "tolerance") {
         tolerance = val;
+    } else if (param == "maxiterations") {
+        max_iterations = static_cast<solver_index_type>(val);
     } else if (param == "printlevel") {
         switch (static_cast<int>(val)) {
             case 0:
@@ -302,9 +306,9 @@ void SolverInterface::setFlag(const std::string& flag, bool val)
     }
 
     if (flag == "dc") {
-        mode.approx.set(dc, val);
+        mode.approx.set(ApproxKey::DC, val);
     } else if (flag == "ac") {
-        mode.approx.set(dc, !val);
+        mode.approx.set(ApproxKey::DC, !val);
     } else if (flag == "dynamic") {
         mode.dynamic = val;
     } else if (flag == "powerflow") {
@@ -353,32 +357,32 @@ void SolverInterface::setFlag(const std::string& flag, bool val)
 void SolverInterface::setApproximation(const std::string& approx)
 {
     if ((approx == "normal") || (approx == "none")) {
-        setLinkApprox(mode, approxKeyMask::none);
+        setLinkApprox(mode, ApproxKeyMask::NONE);
     } else if ((approx == "simple") || (approx == "simplified")) {
-        setLinkApprox(mode, approxKeyMask::simplified);
+        setLinkApprox(mode, ApproxKeyMask::SIMPLIFIED);
     } else if (approx == "small_angle") {
-        setLinkApprox(mode, approxKeyMask::sm_angle);
+        setLinkApprox(mode, ApproxKeyMask::SM_ANGLE);
     } else if (approx == "small_angle_decoupled") {
-        setLinkApprox(mode, approxKeyMask::sm_angle_decoupled);
+        setLinkApprox(mode, ApproxKeyMask::SM_ANGLE_DECOUPLED);
     } else if (approx == "simplified_decoupled") {
-        setLinkApprox(mode, approxKeyMask::simplified_decoupled);
+        setLinkApprox(mode, ApproxKeyMask::SIMPLIFIED_DECOUPLED);
     } else if ((approx == "small_angle_simplified") || (approx == "simplified_small_angle")) {
-        setLinkApprox(mode, approxKeyMask::simplified_sm_angle);
+        setLinkApprox(mode, ApproxKeyMask::SIMPLIFIED_SM_ANGLE);
     } else if ((approx == "r") || (approx == "small_r")) {
-        setLinkApprox(mode, linear, false);
-        setLinkApprox(mode, small_r);
+        setLinkApprox(mode, ApproxKey::LINEAR, false);
+        setLinkApprox(mode, ApproxKey::SMALL_R);
     } else if (approx == "angle") {
-        setLinkApprox(mode, linear, false);
-        setLinkApprox(mode, small_angle);
+        setLinkApprox(mode, ApproxKey::LINEAR, false);
+        setLinkApprox(mode, ApproxKey::SMALL_ANGLE);
     } else if (approx == "coupling") {
-        setLinkApprox(mode, linear, false);
-        setLinkApprox(mode, decoupled);
+        setLinkApprox(mode, ApproxKey::LINEAR, false);
+        setLinkApprox(mode, ApproxKey::DECOUPLED);
     } else if (approx == "decoupled") {
-        setLinkApprox(mode, approxKeyMask::decoupled);
+        setLinkApprox(mode, ApproxKeyMask::DECOUPLED);
     } else if (approx == "linear") {
-        setLinkApprox(mode, approxKeyMask::linear);
+        setLinkApprox(mode, ApproxKeyMask::LINEAR);
     } else if ((approx == "fast_decoupled") || (approx == "fdpf")) {
-        setLinkApprox(mode, approxKeyMask::fast_decoupled);
+        setLinkApprox(mode, ApproxKeyMask::FAST_DECOUPLED);
     } else {
         throw(invalidParameterValue(approx));
     }
@@ -490,7 +494,7 @@ void SolverInterface::setMaxNonZeros(solver_index_type nonZeroCount)
 }
 
 // TODO(PT):: change this function so the defaults can be something other than sundials solvers
-std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const solverMode& sMode)
+std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const SolverMode& sMode)
 {
     std::unique_ptr<SolverInterface> sd = nullptr;
     if (isLocal(sMode)) {
@@ -498,11 +502,11 @@ std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const solverMo
         // } else if ((isAlgebraicOnly(sMode)) || (!isDynamic(sMode))) {
         /*
         sd = std::make_unique<solvers::kinsolInterface> (sobj, sMode);
-        if (sMode.offsetIndex == power_flow)
+        if (sMode.offsetIndex == POWER_FLOW)
         {
             sd->setName ("powerflow");
         }
-        else if (sMode.offsetIndex == dynamic_algebraic)
+        else if (sMode.offsetIndex == DYNAMIC_ALGEBRAIC)
         {
             sd->setName ("algebraic");
         }
@@ -518,7 +522,7 @@ std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const solverMo
     } else if (isDifferentialOnly(sMode)) {
         sd = coreClassFactory<SolverInterface>::instance()->createObject("differential");
         sd->setSimulationData(sobj, sMode);
-        if (sMode.offsetIndex == dynamic_differential) {
+        if (sMode.offsetIndex == DYNAMIC_DIFFERENTIAL) {
             sd->setName("differential");
         }
     }

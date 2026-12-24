@@ -1,19 +1,13 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
-#include "matrixDataOrdering.hpp"
-#include "utilities/matrixData.hpp"
+#include "MatrixDataOrdering.hpp"
+#include "utilities/MatrixData.hpp"
 
 #include <utility>
 #include <vector>
@@ -21,11 +15,11 @@
 /** @brief class implementing an expandable sparse matrix with an expandable data vector for each
  *row also adding a function to get all the data in a particular row.
  */
-template<sparse_ordering M = sparse_ordering::row_ordered, class ValueT = double>
-class matrixDataOrdered: public matrixData<ValueT> {
+template<SparseOrdering M = SparseOrdering::ROW_ORDERED, class ValueT = double>
+class MatrixDataOrdered: public MatrixData<ValueT> {
   private:
-    /// vector of data vectors for each Row
-    std::vector<std::vector<std::pair<index_t, ValueT>>> dVec;
+    std::vector<std::vector<std::pair<index_t, ValueT>>>
+        dVec;  //!< vector of data vectors for each Row
 
     decltype(dVec[0].cbegin()) cptr;  //!< ptr to the beginning of the sequence;
     decltype(dVec[0].cend()) iend;  //!< ptr to the end of the current sequence;
@@ -34,12 +28,12 @@ class matrixDataOrdered: public matrixData<ValueT> {
     count_t primary_max = 0;  //!< the limit on the primary key
   public:
     /** @brief default constructor*/
-    matrixDataOrdered() noexcept {}
+    MatrixDataOrdered() noexcept {}
     /** @brief constructor
-    @param[in] rowCount  the number of rows and columns in the matrix
+    @param[in] RowCount  the number of rows and columns in the matrix
     */
-    explicit matrixDataOrdered(index_t rowCount):
-        matrixData<ValueT>(rowCount, rowCount), dVec(rowCount)
+    explicit MatrixDataOrdered(index_t RowCount):
+        MatrixData<ValueT>(RowCount, RowCount), dVec(RowCount)
     {
     }
     void clear() override
@@ -50,9 +44,10 @@ class matrixDataOrdered: public matrixData<ValueT> {
         }
     }
 
+    /// Insert the value at the specified ordered coordinate.
     void assign(index_t row, index_t col, ValueT num) override
     {
-        auto key = keyOrder<index_t, M>::order(row, col);
+        auto key = KeyOrder<index_t, M>::order(row, col);
         auto iI = dVec[key.first].begin();
         auto iEnd = dVec[key.first].end();
         while (iI != iEnd) {
@@ -75,7 +70,7 @@ class matrixDataOrdered: public matrixData<ValueT> {
 
     virtual void limitUpdate(index_t newRowLimit, index_t newColLimit) override
     {
-        primary_max = keyOrder<index_t, M>::primary(newRowLimit, newColLimit);
+        primary_max = KeyOrder<index_t, M>::primary(newRowLimit, newColLimit);
         dVec.resize(primary_max);
     }
 
@@ -87,6 +82,7 @@ class matrixDataOrdered: public matrixData<ValueT> {
             dvk.reserve(rcount);
         }
     }
+    /// Return the number of stored entries.
     virtual count_t size() const override { return count; }
     virtual count_t capacity() const override
     {
@@ -96,7 +92,7 @@ class matrixDataOrdered: public matrixData<ValueT> {
         }
         return sz;
     }
-    matrixElement<ValueT> element(index_t N) const override
+    MatrixElement<ValueT> element(index_t N) const override
     {
         index_t ii = 0;
 
@@ -107,7 +103,7 @@ class matrixDataOrdered: public matrixData<ValueT> {
             ++ii;
             sz2 += dVec[ii].size();
         }
-        auto res = keyOrder<index_t, M>::order(ii, dVec[ii][N - sz1].first);
+        auto res = KeyOrder<index_t, M>::order(ii, dVec[ii][N - sz1].first);
         return {res.first, res.second, dVec[ii][N - sz1].second};
     }
 
@@ -128,10 +124,10 @@ class matrixDataOrdered: public matrixData<ValueT> {
         }
     }
 
-    matrixElement<ValueT> next() override
+    MatrixElement<ValueT> next() override
     {
-        auto res = keyOrder<index_t, M>::order(ci, cptr->first);
-        matrixElement<ValueT> tp{res.first, res.second, cptr->second};
+        auto res = KeyOrder<index_t, M>::order(ci, cptr->first);
+        MatrixElement<ValueT> tp{res.first, res.second, cptr->second};
         ++cptr;
         if (cptr == iend) {
             ++ci;
@@ -156,7 +152,7 @@ class matrixDataOrdered: public matrixData<ValueT> {
     bool moreData() override { return (ci < primary_max); }
     ValueT at(index_t rowN, index_t colN) const override
     {
-        auto key = keyOrder<index_t, M>::order(rowN, colN);
+        auto key = KeyOrder<index_t, M>::order(rowN, colN);
         for (auto& de : dVec[key.first]) {
             if (de.first == key.second) {
                 return de.second;
@@ -168,5 +164,6 @@ class matrixDataOrdered: public matrixData<ValueT> {
         return ValueT(0);
     }
 
+    /// Return the stored entries for the specified primary matrix index.
     const std::vector<std::pair<index_t, ValueT>>& getSet(index_t N) const { return dVec[N]; }
 };

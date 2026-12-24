@@ -12,6 +12,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 static const std::string fmuName = "Feedthrough";
 static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + fmuName + ".fmu";
@@ -189,6 +190,39 @@ TEST(feedthrough, loadSharedME)
     EXPECT_EQ(fmiObj->getCurrentMode(), FmuMode::TERMINATED);
     fmiObj.reset();
     fmi.reset();
+}
+
+TEST(feedthrough, variableNames)
+{
+    FmiLibrary fmi;
+    ASSERT_TRUE(fmi.loadFMU(inputFile));
+    const auto info = fmi.getInfo();
+    const std::vector<std::string> expectedInputs{"Float64_continuous_input",
+                                                  "Float64_discrete_input",
+                                                  "Int32_input",
+                                                  "Boolean_input",
+                                                  "Enumeration_input"};
+    const std::vector<std::string> expectedOutputs{"Float64_continuous_output",
+                                                   "Float64_discrete_output",
+                                                   "Int32_output",
+                                                   "Boolean_output",
+                                                   "Enumeration_output"};
+    EXPECT_EQ(info->getVariableNames("input"), expectedInputs);
+    EXPECT_EQ(info->getVariableNames("output"), expectedOutputs);
+    EXPECT_TRUE(info->getVariableNames("state").empty());
+    EXPECT_EQ(info->getVariableNames("any").size(), 14U);
+
+    auto object = fmi.createCoSimulationObject("names");
+    ASSERT_TRUE(object);
+    EXPECT_EQ(object->getInputNames(), expectedInputs);
+    EXPECT_EQ(object->getOutputNames(), expectedOutputs);
+
+    const std::vector<std::string> selectedInputs{"Enumeration_input", "Float64_continuous_input"};
+    const std::vector<std::string> selectedOutputs{"Boolean_output", "Int32_output"};
+    object->setInputVariables(selectedInputs);
+    object->setOutputVariables(selectedOutputs);
+    EXPECT_EQ(object->getInputNames(), selectedInputs);
+    EXPECT_EQ(object->getOutputNames(), selectedOutputs);
 }
 
 TEST(feedthrough, loadSharedCS)

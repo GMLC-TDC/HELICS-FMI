@@ -211,11 +211,11 @@ int fmiCategory2HelicsLogLevel(std::string_view category)
     if (llevel != logLevelsTranslation.end()) {
         return llevel->second;
     }
-    if (category.find("arning") != std::string::npos) {
+    if (category.contains("arning")) {
         // first letter is missing, capitalization shouldn't matter and there isn't much confusion
         return HELICS_LOG_LEVEL_WARNING;
     }
-    if (category.find("rror") != std::string::npos) {
+    if (category.contains("rror")) {
         return HELICS_LOG_LEVEL_ERROR;
     }
     return HELICS_LOG_LEVEL_DEBUG;

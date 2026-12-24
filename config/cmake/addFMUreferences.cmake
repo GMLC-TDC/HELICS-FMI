@@ -56,3 +56,11 @@ foreach(
         target_compile_options(${reference_fmu} PRIVATE -Wno-error=strict-prototypes)
     endif()
 endforeach()
+
+if(WIN32)
+    target_link_libraries(Resource PRIVATE shlwapi)
+    if(MINGW)
+        # The reference FMU uses an MSVC pragma for shlwapi on Windows.
+        target_compile_options(Resource PRIVATE -Wno-error=unknown-pragmas)
+    endif()
+endif()

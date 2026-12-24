@@ -26,7 +26,7 @@ namespace solvers {
         solver_index_type icCount = 0;  //!< total number of initial condition calls
 
       private:
-        matrixDataSparse<double> a1;  //!< array structure for holding the Jacobian information
+        MatrixDataSparse<double> a1;  //!< array structure for holding the Jacobian information
         std::vector<double> tempState;  //!< temporary holding location for a state vector
         double maxStep = -1.0;  //!< the maximum step size permitted
         double minStep = -1.0;  //!< the minimum step size permitted
@@ -37,9 +37,9 @@ namespace solvers {
         explicit cvodeInterface(const std::string& objName = "cvode");
         /** @brief alternate constructor
         @param[in] sobj  the solvable object to connect to
-        @param[in] sMode the solverMode to solve For
+        @param[in] sMode the SolverMode to solve For
         */
-        cvodeInterface(SolvableObject* sobj, const solverMode& sMode);
+        cvodeInterface(SolvableObject* sobj, const SolverMode& sMode);
         /** @brief destructor*/
         virtual ~cvodeInterface();
 

@@ -16,14 +16,16 @@
 #include "gmlc/utilities/vectorOps.hpp"
 
 #include <arkode/arkode.h>
-#include <arkode/arkode_erkstep.h>
-#include <cstdio>
+#include <arkode/arkode_arkstep.h>
 
 #ifdef KLU_ENABLE
 #    include <sunlinsol/sunlinsol_klu.h>
 #endif
 
 #include <cassert>
+#include <format>
+#include <iostream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -51,7 +53,7 @@ namespace solvers {
         mode.algebraic = false;
     }
 
-    arkodeInterface::arkodeInterface(SolvableObject* solveObj, const solverMode& sMode):
+    arkodeInterface::arkodeInterface(SolvableObject* solveObj, const SolverMode& sMode):
         sundialsInterface(solveObj, sMode)
     {
         mode.dynamic = true;
@@ -61,8 +63,7 @@ namespace solvers {
 
     arkodeInterface::~arkodeInterface()
     {
-        // clear variables for CVode to use
-        if (flags[initialized_flag]) {
+        if (solverMem != nullptr) {
             ARKodeFree(&solverMem);
         }
     }
@@ -76,20 +77,30 @@ namespace solvers {
 
     void arkodeInterface::cloneTo(SolverInterface* si, bool fullCopy) const
     {
-        sundialsInterface::cloneTo(si, fullCopy);
         auto ai = dynamic_cast<arkodeInterface*>(si);
-        if (ai == nullptr) {
-            return;
+        if (ai != nullptr) {
+            ai->maxStep = maxStep;
+            ai->minStep = minStep;
+            ai->step = step;
+            ai->initialStepSpecified = initialStepSpecified;
+            ai->explicitTable = explicitTable;
+            ai->useCompensatedSums = useCompensatedSums;
         }
-        ai->maxStep = maxStep;
-        ai->minStep = minStep;
-        ai->step = step;
+        sundialsInterface::cloneTo(si, fullCopy);
     }
 
     void arkodeInterface::allocate(count_t stateCount, count_t numRoots)
     {
         // load the vectors
         if (stateCount == svsize) {
+            if (numRoots != rootCount) {
+                if (flags[initialized_flag]) {
+                    setRootFinding(numRoots);
+                } else {
+                    rootCount = numRoots;
+                    rootsfound.resize(numRoots);
+                }
+            }
             return;
         }
         flags.reset(initialized_flag);
@@ -107,37 +118,103 @@ namespace solvers {
         }
 
         sundialsInterface::allocate(stateCount, numRoots);
+        solverMem = ARKStepCreate(arkodeFunc, nullptr, ZERO, state, ctx);
+        check_flag(solverMem, "ARKStepCreate", 0);
+        applyArkodeOptions();
+    }
+
+    void arkodeInterface::applyArkodeOptions()
+    {
+        int retval = ARKStepSetTableNum(solverMem, ARKODE_DIRK_NONE, explicitTable);
+        check_flag(&retval, "ARKStepSetTableNum", 1);
+        retval = ARKodeSetUseCompensatedSums(solverMem, useCompensatedSums ? SUNTRUE : SUNFALSE);
+        check_flag(&retval, "ARKodeSetUseCompensatedSums", 1);
     }
 
     void arkodeInterface::setMaxNonZeros(count_t nonZeroCount)
     {
-        maxNNZ = nonZeroCount;
+        sundialsInterface::setMaxNonZeros(nonZeroCount);
         a1.reserve(nonZeroCount);
         a1.clear();
     }
 
     void arkodeInterface::set(const std::string& param, const std::string& val)
     {
-        if (param.empty()) {
-        } else {
+        if (param == "arkodetable" || param == "erktable") {
+            const auto tableName = gmlc::utilities::convertToLowerCase(val);
+            if (tableName == "default" || tableName == "sofroniou" ||
+                tableName == "sofroniou_spaletta" || tableName == "sofroniou-spaletta") {
+                explicitTable = ARKODE_SOFRONIOU_SPALETTA_5_3_4;
+            } else if (tableName == "ark436l2sa" || tableName == "ark436l2sa_erk_6_3_4") {
+                explicitTable = ARKODE_ARK436L2SA_ERK_6_3_4;
+            } else if (tableName == "ark437l2sa" || tableName == "ark437l2sa_erk_7_3_4") {
+                explicitTable = ARKODE_ARK437L2SA_ERK_7_3_4;
+            } else if (tableName == "ark324l2sa" || tableName == "ark324l2sa_erk_4_2_3") {
+                explicitTable = ARKODE_ARK324L2SA_ERK_4_2_3;
+            } else if (tableName == "ssp4" || tableName == "ssp_erk_4_2_3") {
+                explicitTable = ARKODE_SSP_ERK_4_2_3;
+            } else if (tableName == "ssp10" || tableName == "ssp_erk_10_3_4") {
+                explicitTable = ARKODE_SSP_ERK_10_3_4;
+            } else if (tableName == "ark548l2sa" || tableName == "ark548l2sa_erk_8_4_5") {
+                explicitTable = ARKODE_ARK548L2SA_ERK_8_4_5;
+            } else if (tableName == "ark548l2sab" || tableName == "ark548l2sa_b" ||
+                       tableName == "ark548l2sab_erk_8_4_5") {
+                explicitTable = ARKODE_ARK548L2SAb_ERK_8_4_5;
+            } else if (tableName == "cashkarp" || tableName == "cash_karp") {
+                explicitTable = ARKODE_CASH_KARP_6_4_5;
+            } else if (tableName == "dormandprince" || tableName == "dormand_prince") {
+                explicitTable = ARKODE_DORMAND_PRINCE_7_4_5;
+            } else if (tableName == "fehlberg" || tableName == "fehlberg_6_4_5") {
+                explicitTable = ARKODE_FEHLBERG_6_4_5;
+            } else {
+                throw invalidParameterValue(val);
+            }
+        } else if (param == "arkodecompensatedsums" || param == "compensatedsums") {
+            const auto sumsMode = gmlc::utilities::convertToLowerCase(val);
+            if (sumsMode == "on" || sumsMode == "true" || sumsMode == "yes") {
+                useCompensatedSums = true;
+            } else if (sumsMode == "off" || sumsMode == "false" || sumsMode == "no") {
+                useCompensatedSums = false;
+            } else {
+                throw invalidParameterValue(val);
+            }
+        } else if (!param.empty()) {
             sundialsInterface::set(param, val);
+            return;
+        }
+        if (solverMem != nullptr && !flags[initialized_flag]) {
+            applyArkodeOptions();
         }
     }
 
     void arkodeInterface::set(const std::string& param, double val)
     {
+        if (param == "maxiterations") {
+            SolverInterface::set(param, val);
+            if (flags[initialized_flag]) {
+                int retval = ARKodeSetMaxNumSteps(solverMem, max_iterations);
+                check_flag(&retval, "ARKodeSetMaxNumSteps", 1);
+            }
+            return;
+        }
         bool checkStepUpdate = false;
         if (param == "step") {
             if ((maxStep < 0) || (maxStep == step)) {
                 maxStep = val;
             }
-            if ((minStep < 0) || (minStep == step)) {
-                minStep = val;
+            if (!initialStepSpecified) {
+                step = (maxStep > 0.0) ? 0.5 * maxStep : val;
             }
+            checkStepUpdate = true;
+        } else if (param == "initialstep" || param == "initstep") {
             step = val;
+            initialStepSpecified = true;
             checkStepUpdate = true;
         } else if (param == "maxstep") {
             maxStep = val;
+            if (!initialStepSpecified && maxStep > 0.0) {
+                step = 0.5 * maxStep;
+            }
             checkStepUpdate = true;
         } else if (param == "minstep") {
             minStep = val;
@@ -147,9 +224,15 @@ namespace solvers {
         }
         if (checkStepUpdate) {
             if (flags[initialized_flag]) {
-                ARKodeSetMaxStep(solverMem, maxStep);
-                ARKodeSetMinStep(solverMem, minStep);
-                ARKodeSetInitStep(solverMem, step);
+                if (maxStep >= 0.0) {
+                    ARKodeSetMaxStep(solverMem, maxStep);
+                }
+                if (minStep >= 0.0) {
+                    ARKodeSetMinStep(solverMem, minStep);
+                }
+                if (step > 0.0) {
+                    ARKodeSetInitStep(solverMem, step);
+                }
             }
         }
     }
@@ -158,15 +241,13 @@ namespace solvers {
     {
         long int val = -1;
         if ((param == "resevals") || (param == "iterationcount")) {
-            //    CVodeGetNumResEvals(solverMem, &val);
+            if (flags[initialized_flag]) {
+                ARKodeGetNumRhsEvals(solverMem, 0, &val);
+            }
         } else if (param == "iccount") {
             val = icCount;
         } else if (param == "jac calls") {
-#ifdef KLU_ENABLE
-//    CVodeCVodeSlsGetNumJacEvals(solverMem, &val);
-#else
-            // ARKDlsGetNumJacEvals (solverMem, &val);
-#endif
+            val = jacCallCount;
         } else {
             return sundialsInterface::get(param);
         }
@@ -181,17 +262,13 @@ namespace solvers {
         if (!flags[initialized_flag]) {
             return;
         }
-        // long int nni = 0;
-        long int nst, nre, nfi = 0, netf, /*ncfn,*/ nge;
+        long int nst, nre, nfi, netf, nge;
         sunrealtype tolsfac, hlast, hcur;
 
         int retval = ARKodeGetNumRhsEvals(solverMem, 0, &nre);
-        check_flag(&retval, "ARKodeGetNumResEvals", 1);
-
-        // retval = ARKodeGetNumNonlinSolvIters (solverMem, &nni);
-        // check_flag (&retval, "ARKodeGetNumNonlinSolvIters", 1);
-        // retval = ARKodeGetNumNonlinSolvConvFails (solverMem, &ncfn);
-        // check_flag (&retval, "ARKodeGetNumNonlinSolvConvFails", 1);
+        check_flag(&retval, "ARKodeGetNumExplicitRhsEvals", 1);
+        retval = ARKodeGetNumRhsEvals(solverMem, 1, &nfi);
+        check_flag(&retval, "ARKodeGetNumImplicitRhsEvals", 1);
 
         retval = ARKodeGetNumSteps(solverMem, &nst);
         check_flag(&retval, "ARKodeGetNumSteps", 1);
@@ -205,25 +282,27 @@ namespace solvers {
         ARKodeGetLastStep(solverMem, &hlast);
         ARKodeGetTolScaleFactor(solverMem, &tolsfac);
 
-        std::string logstr = "Arkode Run Statistics: \n";
-
-        logstr += "Number of steps                    = " + std::to_string(nst) + '\n';
-        logstr +=
-            "Number of rhs evaluations     = " + std::to_string(nre) + std::to_string(nfi) + '\n';
-        // logstr += "Number of Jacobian evaluations     = " + std::to_string (jacCallCount) + '\n';
-        // logstr += "Number of nonlinear iterations     = " + std::to_string (nni) + '\n';
-        logstr += "Number of error test failures      = " + std::to_string(netf) + '\n';
-        //    logstr += "Number of nonlinear conv. failures = " + std::to_string (ncfn) + '\n';
-        logstr += "Number of root fn. evaluations     = " + std::to_string(nge) + '\n';
-
-        logstr += "Current step                       = " + std::to_string(hcur) + '\n';
-        logstr += "Last step                          = " + std::to_string(hlast) + '\n';
-        logstr += "Tolerance scale factor             = " + std::to_string(tolsfac) + '\n';
+        const auto logstr = std::format("Arkode Run Statistics: \n"
+                                        "Number of steps                    = {}\n"
+                                        "Number of rhs evaluations (explicit/implicit) = {}/{}\n"
+                                        "Number of error test failures      = {}\n"
+                                        "Number of root fn. evaluations     = {}\n"
+                                        "Current step                       = {:f}\n"
+                                        "Last step                          = {:f}\n"
+                                        "Tolerance scale factor             = {:f}\n",
+                                        nst,
+                                        nre,
+                                        nfi,
+                                        netf,
+                                        nge,
+                                        hcur,
+                                        hlast,
+                                        tolsfac);
 
         if (sobj != nullptr) {
             // sobj->log (sobj, logLevel, logstr);
         } else {
-            printf("\n%s", logstr.c_str());
+            std::cout << '\n' << logstr;
         }
     }
 
@@ -240,14 +319,14 @@ namespace solvers {
         check_flag(&retval, "ARKodeGetEstLocalErrors ", 1);
         std::string logstr = "Error Weight\tEstimated Local Errors\n";
         for (index_t kk = 0; kk < svsize; ++kk) {
-            logstr += std::to_string(kk) + ':' + std::to_string(ewdata[kk]) + '\t' +
-                std::to_string(eldata[kk]) + '\n';
+            std::format_to(
+                std::back_inserter(logstr), "{}:{:f}\t{:f}\n", kk, ewdata[kk], eldata[kk]);
         }
 
         if (sobj != nullptr) {
             //   sobj->log (sobj, logLevel, logstr);
         } else {
-            printf("\n%s", logstr.c_str());
+            std::cout << '\n' << logstr;
         }
         NVECTOR_DESTROY(use_omp, eweight);
         NVECTOR_DESTROY(use_omp, ele);
@@ -286,68 +365,26 @@ namespace solvers {
         if (!flags[allocated_flag]) {
             throw(InvalidSolverOperation());
         }
-        // auto jsize = sobj->jacobianSize(mode);
-
-        // dynInitializeB CVode - Sundials
-        // guessState an initial condition
+        // ARKStep is allocated before the model supplies its initial state.
+        solverCallCount = jacCallCount = funcCallCount = rootCallCount = 0;
         sobj->guessCurrentValue(time0, state_data(), deriv_data(), mode);
-
-        solverMem = ERKStepCreate(arkodeFunc, time0, state, ctx);
-        check_flag(solverMem, "ARKStepCreate", 0);
-
         int retval = ARKodeSetUserData(solverMem, this);
         check_flag(&retval, "ARKodeSetUserData", 1);
+        retval = ARKStepReInit(solverMem, arkodeFunc, nullptr, time0, state);
+        check_flag(&retval, "ARKStepReInit", 1);
+        applyArkodeOptions();
 
-        //  retval = ERKStepInit (solverMem, arkodeFunc, arkodeFunc, time0, state);
-        //  check_flag (&retval, "ARKodeInit", 1);
-
-        if (rootCount > 0) {
-            rootsfound.resize(rootCount);
-            retval = ARKodeRootInit(solverMem, rootCount, arkodeRootFunc);
-            check_flag(&retval, "ARKodeRootInit", 1);
-        }
+        rootsfound.assign(rootCount, 0);
+        retval = ARKodeRootInit(solverMem, rootCount, rootCount > 0 ? arkodeRootFunc : nullptr);
+        check_flag(&retval, "ARKodeRootInit", 1);
 
         N_VConst(tolerance, abstols);
 
         retval = ARKodeSVtolerances(solverMem, tolerance / 100, abstols);
         check_flag(&retval, "ARKodeSVtolerances", 1);
 
-        retval = ARKodeSetMaxNumSteps(solverMem, 1500);
+        retval = ARKodeSetMaxNumSteps(solverMem, max_iterations);
         check_flag(&retval, "ARKodeSetMaxNumSteps", 1);
-
-#ifdef KLU_ENABLE
-        if (flags[dense_flag]) {
-            J = SUNDenseMatrix(svsize, svsize, ctx);
-            check_flag(J, "SUNDenseMatrix", 0);
-            /* Create KLU solver object */
-            LS = SUNLinSol_Dense(state, J, ctx);
-            check_flag(LS, "SUNDenseLinearSolver", 0);
-        } else {
-            /* Create sparse SUNMatrix */
-            J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
-            check_flag(J, "SUNSparseMatrix", 0);
-
-            /* Create KLU solver object */
-            LS = SUNLinSol_KLU(state, J, ctx);
-            check_flag(LS, "SUNKLU", 0);
-        }
-#else
-        J = SUNDenseMatrix(svsize, svsize, ctx);
-        check_flag(J, "SUNSparseMatrix", 0);
-        /* Create KLU solver object */
-        LS = SUNLinSol_Dense(state, J, ctx);
-        check_flag(LS, "SUNDenseLinearSolver", 0);
-#endif
-
-        //    retval = ARKodeSetLinearSolver (solverMem, LS, J);
-
-        // check_flag (&retval, "IDADlsSetLinearSolver", 1);
-
-        // retval = ARKodeSetJacFn (solverMem, arkodeJac);
-        // check_flag (&retval, "IDADlsSetJacFn", 1);
-
-        // retval = ARKodeSetMaxNonlinIters (solverMem, 20);
-        // check_flag (&retval, "ARKodeSetMaxNonlinIters", 1);
 
         if (maxStep > 0.0) {
             retval = ARKodeSetMaxStep(solverMem, maxStep);
@@ -362,6 +399,7 @@ namespace solvers {
             check_flag(&retval, "ARKodeSetInitStep", 1);
         }
         setConstraints();
+        solveTime = time0;
         flags.set(initialized_flag);
     }
 
@@ -403,7 +441,13 @@ namespace solvers {
                                   &tret,
                                   (stepMode == step_mode::normal) ? ARK_NORMAL : ARK_ONE_STEP);
         tReturn = tret;
-        check_flag(&retval, "ARKodeSolve", 1, false);
+        solveTime = tret;
+        check_flag(&retval, "ARKodeEvolve", 1, false);
+
+        if (retval == ARK_SUCCESS || retval == ARK_TSTOP_RETURN) {
+            int dkyRet = ARKodeGetDky(solverMem, tret, 1, dstate_dt);
+            check_flag(&dkyRet, "ARKodeGetDky", 1);
+        }
 
         if (retval == ARK_ROOT_RETURN) {
             retval = SOLVER_ROOT_FOUND;
