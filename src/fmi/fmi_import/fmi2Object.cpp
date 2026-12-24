@@ -388,7 +388,9 @@ void fmi2Object::setInputVariables(const std::vector<int>& inIndices)
 namespace {
 const FmiVariable& emptyVariable()
 {
-    static const FmiVariable value{static_cast<fmi2ValueReference>(-1), fmi_variable_type::unknown, -1};
+    static const FmiVariable value{static_cast<fmi2ValueReference>(-1),
+                                   fmi_variable_type::unknown,
+                                   -1};
     return value;
 }
 }  // namespace

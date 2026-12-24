@@ -19,7 +19,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <vector>
 
 namespace {
-std::vector<fmi2ValueReference> derivativeReferences(const std::vector<FmiVariable>& vars, int order)
+std::vector<fmi2ValueReference> derivativeReferences(const std::vector<FmiVariable>& vars,
+                                                     int order)
 {
     if (order < 1) {
         throw std::invalid_argument("Derivative order must be positive");

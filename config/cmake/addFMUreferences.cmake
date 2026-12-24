@@ -67,7 +67,15 @@ endforeach()
 
 if(WIN32)
     # The FMI 2 runtime uses PathCreateFromUrlA for resource URLs.
-    foreach(reference_model BouncingBall Dahlquist Feedthrough Stair VanDerPol Resource)
+    foreach(
+        reference_model
+        BouncingBall
+        Dahlquist
+        Feedthrough
+        Stair
+        VanDerPol
+        Resource
+    )
         target_link_libraries(${reference_model} PRIVATE shlwapi)
     endforeach()
 endif()

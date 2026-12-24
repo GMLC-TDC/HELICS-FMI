@@ -62,19 +62,19 @@ namespace {
 void loadFmuFlag(std::bitset<32>& capabilities, const ReaderAttribute& att)
 {
     static const std::map<std::string, int> flagMap{
-    {"modelExchangeCapable", modelExchangeCapable},
-    {"coSimulationCapable", coSimulationCapable},
-    {"canGetAndSetFMUstate", canGetAndSetFMUstate},
-    {"providesDirectionalDerivative", providesDirectionalDerivative},
-    {"canSerializeFMUstate", canSerializeFMUstate},
-    {"canGetAndSetFMUstate", canGetAndSetFMUstate},
-    {"needsExecutionTool", needsExecutionTool},
-    {"completedIntegratorStepNotNeeded", completedIntegratorStepNotNeeded},
-    {"canHandleVariableCommunicationStepSize", canHandleVariableCommunicationStepSize},
-    {"canInterpolateInputs", canInterpolateInputs},
-    {"canRunAsynchronously", canRunAsynchronously},
-    {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
-    {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
+        {"modelExchangeCapable", modelExchangeCapable},
+        {"coSimulationCapable", coSimulationCapable},
+        {"canGetAndSetFMUstate", canGetAndSetFMUstate},
+        {"providesDirectionalDerivative", providesDirectionalDerivative},
+        {"canSerializeFMUstate", canSerializeFMUstate},
+        {"canGetAndSetFMUstate", canGetAndSetFMUstate},
+        {"needsExecutionTool", needsExecutionTool},
+        {"completedIntegratorStepNotNeeded", completedIntegratorStepNotNeeded},
+        {"canHandleVariableCommunicationStepSize", canHandleVariableCommunicationStepSize},
+        {"canInterpolateInputs", canInterpolateInputs},
+        {"canRunAsynchronously", canRunAsynchronously},
+        {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
+        {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
     auto fnd = flagMap.find(att.getName());
     if (fnd != flagMap.end()) {
         capabilities.set(fnd->second, (att.getText() == "true"));
@@ -760,8 +760,8 @@ constexpr char depString[] = "dependencies";
 constexpr char depKindString[] = "dependenciesKind";
 
 void loadDependencies(std::shared_ptr<ReaderElement>& reader,
-                             std::vector<int>& store,
-                             MatrixData<int>& depData)
+                      std::vector<int>& store,
+                      MatrixData<int>& depData)
 {
     reader->moveToFirstChild(unknownString);
     while (reader->isValid()) {
