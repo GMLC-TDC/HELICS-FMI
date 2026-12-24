@@ -8,6 +8,8 @@
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 set(CMAKE_SUPPRESS_DEVELOPER_WARNINGS 1 CACHE INTERNAL "")
+# The importer and its reference tests currently exercise FMI 2.
+set(FMI_VERSION 2 CACHE STRING "FMI version for reference FMU tests" FORCE)
 set(OLD_CMAKE_DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX})
 unset(CMAKE_DEBUG_POSTFIX)
 
@@ -54,13 +56,18 @@ foreach(
     elseif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
         # Reference-FMUs also contains legacy C declarations without prototypes.
         target_compile_options(${reference_fmu} PRIVATE -Wno-error=strict-prototypes)
+        if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+            # Upstream uses MSVC pragmas and leaves a path helper unused on MinGW.
+            target_compile_options(
+                ${reference_fmu} PRIVATE -Wno-error=unknown-pragmas -Wno-error=unused-function
+            )
+        endif()
     endif()
 endforeach()
 
 if(WIN32)
-    target_link_libraries(Resource PRIVATE shlwapi)
-    if(MINGW)
-        # The reference FMU uses an MSVC pragma for shlwapi on Windows.
-        target_compile_options(Resource PRIVATE -Wno-error=unknown-pragmas)
-    endif()
+    # The FMI 2 runtime uses PathCreateFromUrlA for resource URLs.
+    foreach(reference_model BouncingBall Dahlquist Feedthrough Stair VanDerPol Resource)
+        target_link_libraries(${reference_model} PRIVATE shlwapi)
+    endforeach()
 endif()

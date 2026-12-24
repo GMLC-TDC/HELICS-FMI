@@ -5,17 +5,21 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
-#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
-static std::vector<fmi2ValueReference> derivativeReferences(const std::vector<FmiVariable>& vars,
-                                                            int order)
+namespace {
+std::vector<fmi2ValueReference> derivativeReferences(const std::vector<FmiVariable>& vars, int order)
 {
     if (order < 1) {
         throw std::invalid_argument("Derivative order must be positive");
@@ -30,6 +34,7 @@ static std::vector<fmi2ValueReference> derivativeReferences(const std::vector<Fm
     }
     return refs;
 }
+}  // namespace
 
 fmi2CoSimObject::fmi2CoSimObject(const std::string& fmuname,
                                  fmi2Component cmp,
@@ -128,7 +133,7 @@ std::string fmi2CoSimObject::getStatus() const
         if (ret != fmi2Status::fmi2OK) {
             handleNonOKReturnValues(ret);
         }
-        return status ? std::string{status} : std::string{};
+        return status != nullptr ? std::string{status} : std::string{};
     }
     return "";
 }

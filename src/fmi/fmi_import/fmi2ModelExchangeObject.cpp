@@ -5,6 +5,11 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
 #include <memory>
@@ -44,10 +49,10 @@ void fmi2ModelExchangeObject::setMode(FmuMode mode)
         fmi2EventInfo eventInfo{};
         do {
             newDiscreteStates(&eventInfo);
-            if (eventInfo.terminateSimulation) {
+            if (eventInfo.terminateSimulation != 0) {
                 throw fmiErrorException();
             }
-        } while (eventInfo.newDiscreteStatesNeeded);
+        } while (eventInfo.newDiscreteStatesNeeded != 0);
         auto ret = ModelExchangeFunctions->fmi2EnterContinuousTimeMode(comp);
         handleNonOKReturnValues(ret);
         currentMode = mode;

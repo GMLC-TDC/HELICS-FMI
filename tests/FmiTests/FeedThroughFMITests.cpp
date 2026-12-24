@@ -5,8 +5,11 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "fmi2TypesPlatform.h"
 
 #include "gtest/gtest.h"
 #include <filesystem>
@@ -14,15 +17,21 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <string>
 #include <vector>
 
-static const std::string fmuName = "Feedthrough";
-static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + fmuName + ".fmu";
+namespace {
+constexpr char fmuName[] = "Feedthrough";
+const std::string& inputFile()
+{
+    static const std::string file = std::string(FMI_REFERENCE_DIR) + fmuName + ".fmu";
+    return file;
+}
+}  // namespace
 
 TEST(feedthrough, ExtractFMU)
 {
     FmiLibrary fmi;
 
-    EXPECT_TRUE(std::filesystem::exists(inputFile));
-    EXPECT_NO_THROW(fmi.loadFMU(inputFile));
+    EXPECT_TRUE(std::filesystem::exists(inputFile()));
+    ASSERT_TRUE(fmi.loadFMU(inputFile()));
 
     EXPECT_TRUE(fmi.isXmlLoaded());
     EXPECT_FALSE(fmi.isSoLoaded());
@@ -37,7 +46,7 @@ TEST(feedthrough, ExtractFMU)
 TEST(feedthrough, loadXML)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto info = fmi->getInfo();
 
@@ -62,6 +71,7 @@ TEST(feedthrough, loadXML)
     fmi.reset();
 }
 
+namespace {
 bool variableCheck(const std::shared_ptr<FmiInfo>& info,
                    const std::string& variableName,
                    fmi_causality causality,
@@ -81,11 +91,12 @@ bool variableCheck(const std::shared_ptr<FmiInfo>& info,
                                 << vinfo.type._to_string();
     return ret;
 }
+}  // namespace
 
 TEST(feedthrough, variableTypes)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto info = fmi->getInfo();
     EXPECT_TRUE(variableCheck(info,
@@ -182,7 +193,7 @@ TEST(feedthrough, variableTypes)
 TEST(feedthrough, loadSharedME)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto fmiObj = fmi->createModelExchangeObject("model1");
     ASSERT_TRUE(fmiObj);
@@ -193,14 +204,14 @@ TEST(feedthrough, loadSharedME)
 
     fmiObj->setMode(FmuMode::TERMINATED);
     EXPECT_EQ(fmiObj->getCurrentMode(), FmuMode::TERMINATED);
-    fmiObj.reset();
+    fmiObj = nullptr;
     fmi.reset();
 }
 
 TEST(feedthrough, variableNames)
 {
     FmiLibrary fmi;
-    ASSERT_TRUE(fmi.loadFMU(inputFile));
+    ASSERT_TRUE(fmi.loadFMU(inputFile()));
     const auto info = fmi.getInfo();
     const std::vector<std::string> expectedInputs{"Float64_continuous_input",
                                                   "Float64_discrete_input",
@@ -235,7 +246,7 @@ TEST(feedthrough, variableNames)
 TEST(feedthrough, loadSharedCS)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto fmiObj = fmi->createCoSimulationObject("model_cs");
     ASSERT_TRUE(fmiObj);
@@ -246,7 +257,7 @@ TEST(feedthrough, loadSharedCS)
 
     fmiObj->setMode(FmuMode::TERMINATED);
     EXPECT_EQ(fmiObj->getCurrentMode(), FmuMode::TERMINATED);
-    fmiObj.reset();
+    fmiObj = nullptr;
 
     fmi->deleteFMUdirectory();
 
@@ -262,7 +273,7 @@ TEST(feedthrough, loadSharedCS)
 TEST(feedthrough, runModeSequence)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto fmiObj = fmi->createCoSimulationObject("model_cs");
     ASSERT_TRUE(fmiObj);
@@ -280,7 +291,7 @@ TEST(feedthrough, runModeSequence)
 
     fmiObj->setMode(FmuMode::TERMINATED);
     EXPECT_EQ(fmiObj->getCurrentMode(), FmuMode::TERMINATED);
-    fmiObj.reset();
+    fmiObj = nullptr;
 
     fmi->deleteFMUdirectory();
 
@@ -290,7 +301,7 @@ TEST(feedthrough, runModeSequence)
 TEST(feedthrough, csExecution)
 {
     auto fmi = std::make_shared<FmiLibrary>();
-    EXPECT_NO_THROW(fmi->loadFMU(inputFile));
+    ASSERT_TRUE(fmi->loadFMU(inputFile()));
 
     auto fmiObj = fmi->createCoSimulationObject("model_cs");
     ASSERT_TRUE(fmiObj);
@@ -308,12 +319,12 @@ TEST(feedthrough, csExecution)
 
     double time = 0;
     while (time < 10.0) {
-        EXPECT_NO_THROW(fmiObj->doStep(time, 1.0, fmi2True));
+        fmiObj->doStep(time, 1.0, fmi2True);
         time = time + 1.0;
     }
     fmiObj->setMode(FmuMode::TERMINATED);
     EXPECT_EQ(fmiObj->getCurrentMode(), FmuMode::TERMINATED);
-    fmiObj.reset();
+    fmiObj = nullptr;
 
     fmi->deleteFMUdirectory();
 

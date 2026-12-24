@@ -5,6 +5,10 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
 #include <cstdlib>
@@ -306,13 +310,14 @@ fmi2Real fmi2Object::getPartialDerivative(int index_x, int index_y, double delta
 }
 
 /** check if an output is real and actually is an output*/
-static bool isInput(const VariableInformation& vInfo)
+namespace {
+bool isInput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) && (vInfo.causality._value == fmi_causality::input));
 }
 
 /** check if an output is real and actually is an output*/
-static bool isOutput(const VariableInformation& vInfo)
+bool isOutput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) &&
             (fmi_causality::output == vInfo.causality._value ||
@@ -329,11 +334,12 @@ static bool isOutput(const VariableInformation& vInfo)
 */
 
 /** check if an input is real and actually is an input*/
-static bool isRealInput(const VariableInformation& vInfo)
+bool isRealInput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) && (vInfo.type._value == fmi_variable_type::real) &&
             (vInfo.causality._value == fmi_causality::input));
 }
+}  // namespace
 
 void fmi2Object::setOutputVariables(const std::vector<std::string>& outNames)
 {
@@ -379,9 +385,13 @@ void fmi2Object::setInputVariables(const std::vector<int>& inIndices)
     }
 }
 
-static const FmiVariable emptyVariable{static_cast<fmi2ValueReference>(-1),
-                                       fmi_variable_type::unknown,
-                                       -1};
+namespace {
+const FmiVariable& emptyVariable()
+{
+    static const FmiVariable value{static_cast<fmi2ValueReference>(-1), fmi_variable_type::unknown, -1};
+    return value;
+}
+}  // namespace
 
 const FmiVariable& fmi2Object::addOutputVariable(const std::string& outputName)
 {
@@ -389,7 +399,7 @@ const FmiVariable& fmi2Object::addOutputVariable(const std::string& outputName)
     if (isOutput(vInfo)) {
         return activeOutputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addOutputVariable(int index)
 {
@@ -397,7 +407,7 @@ const FmiVariable& fmi2Object::addOutputVariable(int index)
     if (isOutput(vInfo)) {
         return activeOutputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addInputVariable(const std::string& inputName)
 {
@@ -405,7 +415,7 @@ const FmiVariable& fmi2Object::addInputVariable(const std::string& inputName)
     if (isInput(vInfo)) {
         return activeInputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addInputVariable(int index)
 {
@@ -413,7 +423,7 @@ const FmiVariable& fmi2Object::addInputVariable(int index)
     if (isRealInput(vInfo)) {
         return activeInputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 
 void fmi2Object::setDefaultInputs()
