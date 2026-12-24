@@ -50,4 +50,19 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 4
       - name: Run continuous tests
+        id: continuous_tests
         run: ctest --test-dir build --output-on-failure --no-tests=error --timeout 480 -L Continuous
+      - name: Capture GCC 14 test crash
+        if: ${{ failure() && matrix.name == 'GCC 14' && steps.continuous_tests.outcome == 'failure' }}
+        shell: bash
+        working-directory: build/tests/HelicsFmiTests
+        run: |
+          if ! command -v gdb >/dev/null; then
+            echo "gdb is unavailable in the GCC 14 container; no backtrace can be captured."
+            exit 0
+          fi
+          timeout 90s gdb --batch \
+            -ex 'set pagination off' \
+            -ex run \
+            -ex 'thread apply all bt' \
+            --args ../../bin/helics_fmi-tests --gtest_repeat=20 || true
