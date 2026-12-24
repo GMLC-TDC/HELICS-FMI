@@ -56,15 +56,13 @@ TEST(feedthrough, checkIO)
     auto qres = helics::vectorizeQueryResult(vFed.query("fthrough", "publications"));
 
     EXPECT_EQ(qres.size(), 6U);
+    const auto inputs = helics::vectorizeQueryResult(vFed.query("fthrough", "inputs"));
+    EXPECT_EQ(inputs.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
     auto& sub2 = vFed.registerSubscription(qres[1]);
     sub2.setDefault(-20.0);
-
-    qres = helics::vectorizeQueryResult(vFed.query("fthrough", "inputs"));
-
-    EXPECT_EQ(qres.size(), 6U);
 
     vFed.enterExecutingMode();
     auto time = vFed.requestTime(2.0);
@@ -99,6 +97,8 @@ TEST(feedthrough, checkFeedthrough)
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
     EXPECT_EQ(qres.size(), 6U);
+    const auto inputs = helics::vectorizeQueryResult(vFed.query("fthrough", "inputs"));
+    EXPECT_EQ(inputs.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -109,18 +109,15 @@ TEST(feedthrough, checkFeedthrough)
     auto& sub4 = vFed.registerSubscription(qres[3]);
     sub2.setDefault(-20.0);
 
-    qres = helics::vectorizeQueryResult(vFed.query("fthrough", "inputs"));
-
-    EXPECT_EQ(qres.size(), 6U);
     auto& pub1 = vFed.registerPublication<double>("");
     auto& pub2 = vFed.registerPublication<double>("");
     auto& pub3 = vFed.registerPublication<int>("");
     auto& pub4 = vFed.registerPublication<bool>("");
 
-    pub1.addInputTarget(qres[0]);
-    pub2.addInputTarget(qres[1]);
-    pub3.addInputTarget(qres[2]);
-    pub4.addInputTarget(qres[3]);
+    pub1.addInputTarget(inputs[0]);
+    pub2.addInputTarget(inputs[1]);
+    pub3.addInputTarget(inputs[2]);
+    pub4.addInputTarget(inputs[3]);
 
     vFed.enterInitializingMode();
 

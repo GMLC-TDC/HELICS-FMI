@@ -52,8 +52,8 @@ jobs:
       - name: Run continuous tests
         id: continuous_tests
         run: ctest --test-dir build --output-on-failure --no-tests=error --timeout 480 -L Continuous
-      - name: Capture GCC 14 test crash
-        if: ${{ failure() && matrix.name == 'GCC 14' && steps.continuous_tests.outcome == 'failure' }}
+      - name: Capture test crash
+        if: ${{ failure() && steps.continuous_tests.outcome == 'failure' }}
         shell: bash
         working-directory: build/tests/HelicsFmiTests
         run: |

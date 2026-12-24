@@ -22,9 +22,8 @@ cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
     -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
     -DHELICS_FMI_BUILD_TESTS=ON -DHELICS_DISABLE_WEBSERVER=ON -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON
 
-# HELICS exposes staged C++ headers through its build directory. CMake only
-# creates those files when this target runs, while clang-tidy needs them now.
-cmake --build build --target helicscpp_headers --parallel 4
+# HELICS 3.7.1 stages its public C++ headers after building helicscpp.
+cmake --build build --target helicscpp --parallel 4
 
 result=0
 for file in "${files[@]}"; do
