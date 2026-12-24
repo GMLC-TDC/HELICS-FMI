@@ -100,9 +100,9 @@ TEST(runnerTests, missingSO)
 {
     TemporaryFmuDirectory extraction;
     FmiRunner runner;
-    int ret = runner.parse(std::string("--autobroker --extractpath=\"") +
-                           extraction.path().generic_string() + "\" \"" + inputDir +
-                           "missingSO.fmu\"");
+    int ret =
+        runner.parse(std::string("--autobroker --extractpath=\"") +
+                     extraction.path().generic_string() + "\" \"" + inputDir + "missingSO.fmu\"");
     ASSERT_EQ(ret, 0);
     ret = runner.load();
     EXPECT_EQ(ret, FmiRunner::FMU_ERROR);

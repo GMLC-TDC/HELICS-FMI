@@ -50,9 +50,9 @@ TEST(exeTests, missingSO)
     const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");
 
     /**test that things run to completion with auto broker*/
-    auto out = hfmi.runAsync(std::string("--autobroker --extractpath=\"") +
-                             extraction.path().generic_string() + "\" \"" + inputDir +
-                             "missingSO.fmu\"");
+    auto out =
+        hfmi.runAsync(std::string("--autobroker --extractpath=\"") +
+                      extraction.path().generic_string() + "\" \"" + inputDir + "missingSO.fmu\"");
     EXPECT_NE(out.get(), 0);
     EXPECT_TRUE(std::filesystem::exists(extraction.path() / "missingSO" / "modelDescription.xml"));
 }
