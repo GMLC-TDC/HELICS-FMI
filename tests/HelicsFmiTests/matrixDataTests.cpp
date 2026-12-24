@@ -42,7 +42,9 @@ class SundialsMatrixAdapterTests: public ::testing::Test {
 
 TEST_F(SundialsMatrixAdapterTests, SparseRowAndColumnIterationSkipsEmptyMajorIndices)
 {
-    using namespace griddyn::solvers;
+    using griddyn::solvers::makeSundialsMatrixData;
+    using griddyn::solvers::SundialsMatrixDataSparseColumn;
+    using griddyn::solvers::SundialsMatrixDataSparseRow;
     for (const auto ordering : {CSR_MAT, CSC_MAT}) {
         SCOPED_TRACE(ordering);
         const bool byRow = ordering == CSR_MAT;
@@ -110,7 +112,8 @@ TEST_F(SundialsMatrixAdapterTests, SparseRowAndColumnIterationSkipsEmptyMajorInd
 
 TEST_F(SundialsMatrixAdapterTests, RectangularDenseMatrixUsesColumnMajorStorage)
 {
-    using namespace griddyn::solvers;
+    using griddyn::solvers::makeSundialsMatrixData;
+    using griddyn::solvers::SundialsMatrixDataDense;
     Matrix matrix(SUNDenseMatrix(2, 3, context), SUNMatDestroy);
     ASSERT_NE(matrix, nullptr);
     auto adapter = makeSundialsMatrixData(matrix.get());

@@ -32,9 +32,9 @@ double ReaderAttribute::getValue() const
 {
     return numeric_conversion<double>(mText, readerNullVal);
 }
-constexpr int64_t nullLong = static_cast<int64_t>(0x8000'0000'0000'0000);
-int64_t ReaderAttribute::getInt() const
+constexpr std::int64_t nullLong = static_cast<std::int64_t>(0x8000'0000'0000'0000);
+std::int64_t ReaderAttribute::getInt() const
 {
-    return numeric_conversion<int64_t>(mText, nullLong);
+    return numeric_conversion<std::int64_t>(mText, nullLong);
 }
 ReaderElement::~ReaderElement() = default;

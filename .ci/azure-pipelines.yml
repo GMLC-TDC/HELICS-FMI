@@ -72,11 +72,17 @@ jobs:
   - job: Windows
     strategy:
       matrix:
+        VS2022_32bit:
+          imageName: windows-2022
+          vsArch: Win32
+          extraFlags: -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON
         VS2022_64bit:
           imageName: windows-2022
+          vsArch: x64
           extraFlags: -DHELICS_FMI_HELICS_PACKAGE_DOWNLOAD=ON
         VS2026_64bit:
           imageName: windows-2025-vs2026
+          vsArch: x64
           extraFlags: -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON
     pool:
       vmImage: $(imageName)
@@ -101,7 +107,7 @@ jobs:
       - task: CMake@1
         inputs:
           cmakeArgs: >-
-            -A x64 -DHELICS_FMI_DISABLE_VCPKG=ON -DHELICS_DISABLE_VCPKG=ON
+            -A $(vsArch) -DHELICS_FMI_DISABLE_VCPKG=ON -DHELICS_DISABLE_VCPKG=ON
             "-DBOOST_INSTALL_PATH=$(BOOST_ROOT)"
             -DHELICS_DISABLE_WEBSERVER=ON -DHELICS_ZMQ_FORCE_SUBPROJECT=ON
             $(extraFlags) ..

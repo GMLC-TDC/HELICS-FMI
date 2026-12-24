@@ -7,6 +7,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "temporaryFmuDirectory.h"
 
 #include "gtest/gtest.h"
 #include <filesystem>
@@ -52,11 +53,15 @@ TEST(invalidFMU, invalidFMU)
 
 TEST(invalidFMU, missingSO)
 {
+    TemporaryFmuDirectory extraction;
     FmiLibrary fmi;
     bool res{true};
-    EXPECT_NO_THROW(res = fmi.loadFMU(inputDir + "missingSO.fmu"));
-    EXPECT_FALSE(res);
-    EXPECT_FALSE(fmi.isXmlLoaded());
+    EXPECT_NO_THROW(res = fmi.loadFMU((std::filesystem::path(TEST_DIR) / "missingSO.fmu").string(),
+                                      extraction.path().string()));
+    ASSERT_TRUE(res);
+    EXPECT_TRUE(fmi.isXmlLoaded());
+    EXPECT_TRUE(std::filesystem::exists(extraction.path() / "missingSO" / "modelDescription.xml"));
+    EXPECT_NO_THROW(fmi.loadSharedLibrary());
     EXPECT_FALSE(fmi.isSoLoaded());
 
     fmi.close();

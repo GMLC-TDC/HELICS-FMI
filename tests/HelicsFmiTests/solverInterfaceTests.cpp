@@ -176,14 +176,14 @@ TEST(SundialsSolverOptions, ArkodeExplicitTable)
 
 TEST(SolverModeTests, PredefinedModesAndApproximationBits)
 {
-    using namespace griddyn;
-    static_assert(isLocal(cLocalSolverMode));
-    static_assert(isPowerFlow(cPflowSolverMode));
-    static_assert(isDAE(cDaeSolverMode));
-    static_assert(isAlgebraicOnly(cDynAlgSolverMode));
-    static_assert(isDifferentialOnly(cDynDiffSolverMode));
-    static_assert(cEmptySolverMode.pairedOffsetIndex == kNullLocation);
-    auto mode = cDaeSolverMode;
+    using griddyn::ApproxKeyMask;
+    static_assert(isLocal(griddyn::cLocalSolverMode));
+    static_assert(isPowerFlow(griddyn::cPflowSolverMode));
+    static_assert(isDAE(griddyn::cDaeSolverMode));
+    static_assert(isAlgebraicOnly(griddyn::cDynAlgSolverMode));
+    static_assert(isDifferentialOnly(griddyn::cDynDiffSolverMode));
+    static_assert(griddyn::cEmptySolverMode.pairedOffsetIndex == kNullLocation);
+    auto mode = griddyn::cDaeSolverMode;
     setDC(mode);
     setLinkApprox(mode, ApproxKeyMask::FAST_DECOUPLED);
     EXPECT_TRUE(isDC(mode));

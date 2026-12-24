@@ -10,6 +10,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
+#include "temporaryFmuDirectory.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -227,8 +228,11 @@ TEST(runnerTests, invalidFMU)
 
 TEST(runnerTests, missingSO)
 {
+    TemporaryFmuDirectory extraction;
     FmiRunner runner;
-    int ret = runner.parse(std::string("--autobroker ") + inputDir + "missingSO.fmu");
+    int ret = runner.parse(std::string("--autobroker --extractpath=\"") +
+                           extraction.path().generic_string() + "\" \"" + inputDir +
+                           "missingSO.fmu\"");
     EXPECT_EQ(ret, 0);
     ret = runner.load();
     EXPECT_NE(ret, 0);

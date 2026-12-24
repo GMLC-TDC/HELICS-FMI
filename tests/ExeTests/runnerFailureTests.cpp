@@ -8,9 +8,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics-fmi/helics-fmi-config.h"
 #include "helics/application_api/Federate.hpp"
 #include "helicsFmiRunner.hpp"
+#include "temporaryFmuDirectory.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include <filesystem>
 #include <iostream>
 #include <string>
 
@@ -96,11 +98,15 @@ TEST(runnerTests, invalidFMU)
 
 TEST(runnerTests, missingSO)
 {
+    TemporaryFmuDirectory extraction;
     FmiRunner runner;
-    int ret = runner.parse(std::string("--autobroker ") + inputDir + "missingSO.fmu");
-    EXPECT_EQ(ret, 0);
+    int ret = runner.parse(std::string("--autobroker --extractpath=\"") +
+                           extraction.path().generic_string() + "\" \"" + inputDir +
+                           "missingSO.fmu\"");
+    ASSERT_EQ(ret, 0);
     ret = runner.load();
-    EXPECT_NE(ret, 0);
+    EXPECT_EQ(ret, FmiRunner::FMU_ERROR);
+    EXPECT_TRUE(std::filesystem::exists(extraction.path() / "missingSO" / "modelDescription.xml"));
     runner.close();
     helics::cleanupHelicsLibrary();
 }

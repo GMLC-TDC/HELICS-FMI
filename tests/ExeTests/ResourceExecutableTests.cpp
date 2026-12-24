@@ -38,32 +38,24 @@ TEST(Resource, simpleRun)
 TEST(Resource, checkPubsOutput)
 {
     FmiRunner runner;
-    runner.parse(
-        std::string(
-            "--autobroker --coretype=zmq --step=0.1s --stoptime=1.0s --name=reserouce  --brokerargs=\"-f2 --name=r1broker\" ") +
-        inputFile);
+    ASSERT_EQ(runner.parse(std::string("--autobroker --coretype=zmq --step=0.1s --stoptime=1.0s "
+                                       "--name=resource --brokerargs=\"-f2 --name=r1broker\" ") +
+                           inputFile),
+              0);
     int ret = runner.load();
     ASSERT_EQ(ret, 0);
     ret = runner.initialize();
     ASSERT_EQ(ret, 0);
 
-    auto result = runner.runAsync();
-
     helics::FederateInfo fedInfo(helics::CoreType::ZMQ);
-
-    fedInfo.coreInitString.clear();
-
+    fedInfo.broker = "r1broker";
+    fedInfo.forceNewCore = true;
+    std::future<int> result;
     helics::ValueFederate vFed("fed1", fedInfo);
-
-    vFed.enterInitializingModeIterative();
-
-    auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
-
-    EXPECT_EQ(qres.size(), 1U);
-
-    auto& sub1 = vFed.registerSubscription(qres[0]);
+    auto& sub1 = vFed.registerSubscription("resource.y");
     sub1.setDefault(561);
 
+    result = runner.runAsync();
     vFed.enterExecutingMode();
     auto time = vFed.requestTime(2.0);
     EXPECT_LT(time, 2.0);
@@ -73,7 +65,8 @@ TEST(Resource, checkPubsOutput)
     EXPECT_NE(val, -20.0);
     EXPECT_EQ(val, static_cast<int>('a'));
     vFed.finalize();
-    result.get();
+    EXPECT_EQ(result.get(), 0);
+    EXPECT_EQ(runner.close(), 0);
 }
 
 TEST(Resource, simpleExeRun)

@@ -17,6 +17,7 @@ add_library(helics_fmi_test_base INTERFACE)
 target_link_libraries(helics_fmi_test_base INTERFACE gtest gtest_main gmock)
 target_link_libraries(helics_fmi_test_base INTERFACE compile_flags_target)
 target_include_directories(helics_fmi_test_base INTERFACE ${PROJECT_SOURCE_DIR}/ThirdParty)
+target_include_directories(helics_fmi_test_base INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 get_target_property(BDIR BouncingBall BINARY_DIR)
 message(STATUS "binary dir = ${BDIR}")

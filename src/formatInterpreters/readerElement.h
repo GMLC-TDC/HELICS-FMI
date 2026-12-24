@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <string>
@@ -60,7 +61,7 @@ class ReaderAttribute {
      * @return the converted value, or the minimum signed 64-bit value if
      * conversion fails
      */
-    int64_t getInt() const;
+    std::int64_t getInt() const;
 
     /** Tests whether this attribute has a non-empty name. */
     bool isValid() const { return (!mName.empty()); }
