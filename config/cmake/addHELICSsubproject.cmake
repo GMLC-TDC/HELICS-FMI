@@ -31,6 +31,11 @@ set(HELICS_BUILD_CXX_SHARED_LIB ON CACHE BOOL "" FORCE)
 set(HELICS_BUILD_APP_LIBRARY ON CACHE BOOL "" FORCE)
 set(HELICS_HIDE_CMAKE_VARIABLES ON CACHE BOOL "" FORCE)
 
+if(WIN32 AND MINGW AND NOT POLLER)
+    # ZeroMQ's Windows IPC transport requires epoll with MinGW.
+    set(POLLER epoll CACHE STRING "ZeroMQ I/O thread poller" FORCE)
+endif()
+
 fetchcontent_makeavailable(helics)
 
 set(${PROJECT_NAME}_HELICS_TARGET_APPS HELICS::helicscpp-apps)
