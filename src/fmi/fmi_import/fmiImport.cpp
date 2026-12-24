@@ -43,7 +43,7 @@ std::string resourceUrl(const path& directory)
 #endif
     constexpr char hex[] = "0123456789ABCDEF";
     for (const auto unit : genericPath) {
-        const auto byteValue = static_cast<unsigned int>(unit);
+        const auto byteValue = static_cast<unsigned int>(static_cast<unsigned char>(unit));
         if ((byteValue >= 'a' && byteValue <= 'z') || (byteValue >= 'A' && byteValue <= 'Z') ||
             (byteValue >= '0' && byteValue <= '9') || byteValue == '/' || byteValue == ':' ||
             byteValue == '-' || byteValue == '_' || byteValue == '.' || byteValue == '~') {

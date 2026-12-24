@@ -79,7 +79,7 @@ TEST(exeTests, dualFedAsyncZMQ)
 
     qres = helics::vectorizeQueryResult(vFed.query("ftfed", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -88,7 +88,7 @@ TEST(exeTests, dualFedAsyncZMQ)
 
     qres = helics::vectorizeQueryResult(vFed.query("ftfed", "inputs"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     vFed.enterExecutingMode();
     auto time1 = vFed.requestTime(2.0);
@@ -145,7 +145,7 @@ TEST(exeTests, dualFedLoggingData)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("ftfedlog", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);

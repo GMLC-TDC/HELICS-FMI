@@ -44,7 +44,7 @@ TEST(feedthrough, check)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -57,7 +57,7 @@ TEST(feedthrough, check)
 
     qres = helics::vectorizeQueryResult(vFed.query("fthru", "inputs"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
     auto& pub1 = vFed.registerPublication<double>("");
     auto& pub2 = vFed.registerPublication<double>("");
     auto& pub3 = vFed.registerPublication<int>("");
@@ -122,7 +122,7 @@ TEST(feedthrough, CmdLineConnections)
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::STARTUP);
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -133,7 +133,7 @@ TEST(feedthrough, CmdLineConnections)
     auto& sub4 = vFed.registerSubscription(qres[3]);
     sub2.setDefault(-20.0);
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
     auto& pub1 = vFed.registerGlobalPublication<double>("pub0");
     auto& pub2 = vFed.registerGlobalPublication<double>("pub1");
     auto& pub3 = vFed.registerGlobalPublication<int>("pub2");
@@ -209,7 +209,7 @@ TEST_P(ConnectionFileTests, connections)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -287,8 +287,8 @@ TEST(feedthrough, connnectionInFmuFile)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U) << qres[0] << std::endl;
-    if (qres.size() != 5U) {
+    EXPECT_EQ(qres.size(), 6U) << qres[0] << std::endl;
+    if (qres.size() != 6U) {
         vFed.finalize();
         result.get();
         runner.close();

@@ -330,3 +330,21 @@ TEST(feedthrough, csExecution)
 
     fmi.reset();
 }
+
+TEST(feedthrough, stringRoundTrip)
+{
+    FmiLibrary fmi;
+    ASSERT_TRUE(fmi.loadFMU(inputFile()));
+    auto object = fmi.createCoSimulationObject("string_test");
+    ASSERT_TRUE(object) << "library loaded: " << fmi.isSoLoaded(fmu_type::cosimulation);
+
+    object->setupExperiment();
+    object->setMode(FmuMode::INITIALIZATION);
+    EXPECT_EQ(object->get<std::string>(object->getInput(4)), "Set me!");
+    object->set("String_input", std::string{"Hello FMI"});
+    EXPECT_EQ(object->get<std::string>(object->getOutput(4)), "Hello FMI");
+    object->setMode(FmuMode::CONTINUOUS_TIME);
+    object->doStep(0.0, 0.1, fmi2True);
+    EXPECT_EQ(object->get<std::string>(object->getOutput(4)), "Hello FMI");
+    object->setMode(FmuMode::TERMINATED);
+}

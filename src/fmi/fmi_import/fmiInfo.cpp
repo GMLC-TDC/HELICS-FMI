@@ -778,7 +778,7 @@ void loadDependencies(std::shared_ptr<ReaderElement>& reader,
         auto validdepkind = !depknd.empty();
         for (size_t kk = 0; kk < dep.size(); ++kk) {
             if (dep[kk] > 0) {
-                depData.assign(row - 1, dep[kk] - 1, (validdepkind) ? (depkindNum(depknd[kk])) : 1);
+                depData.assign(row - 1, dep[kk] - 1, validdepkind ? depkindNum(depknd[kk]) : 1);
             }
         }
         reader->moveToNextSibling(unknownString);
