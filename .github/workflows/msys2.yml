@@ -3,7 +3,7 @@ name: MSYS2 CI
 on:
   workflow_dispatch:
   schedule:
-    - cron: '15 09 * * *' # Run at in the early hours of the morning (UTC)
+    - cron: '15 09 * * *'
   push:
     branches:
       - 'msys2/**'
@@ -14,62 +14,52 @@ on:
       - 'mingw/**'
       - 'mingw64-**'
       - 'mingw-**'
+      - 'ucrt64/**'
+      - 'ucrt64-**'
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: UCRT64 / ${{ matrix.gen }}
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { msystem: MINGW64, env: x86_64, gen: "MinGW Makefiles" }
-          - { msystem: MINGW64, env: x86_64, gen: "MSYS Makefiles" }
+          - gen: MinGW Makefiles
+            make_package: mingw-w64-ucrt-x86_64-make
+            zmq_options: -DHELICS_ZMQ_FORCE_SUBPROJECT=ON
+            zmq_package: ''
+          - gen: MSYS Makefiles
+            make_package: make
+            zmq_options: -DHELICS_USE_SYSTEM_ZEROMQ_ONLY=ON
+            zmq_package: mingw-w64-ucrt-x86_64-zeromq
     defaults:
       run:
         shell: msys2 {0}
     steps:
-    - uses: msys2/setup-msys2@v2
-      with:
-        msystem: ${{matrix.msystem}}
-        install: >-
-          git
-          make
-          cmake
-          mingw-w64-${{matrix.env}}-toolchain
-          mingw-w64-${{matrix.env}}-cmake
-          mingw-w64-${{matrix.env}}-ninja
-          mingw-w64-${{matrix.env}}-helics
-          mingw-w64-${{matrix.env}}-boost
-
-    - uses: actions/checkout@v2
-      with:
-        submodules: true
-      if: github.event_name != 'schedule'
-
-    - name: Checkout develop branch
-      uses: actions/checkout@v2
-      with:
-        submodules: true
-        ref: develop
-      if: github.event_name == 'schedule'
-
-    - name: Build HELICS-FMI
-      env:
-        CMAKE_GENERATOR: ${{matrix.gen}}
-      run: |
-        unset VCPKG_ROOT
-        mkdir -p build && cd build
-        ../scripts/ci-build.sh
-
-    - name: Run tests
-      working-directory: build
-      env:
-        TEST_TYPE: "ci"
-        CI_TEST_MATCH: "core-ci-tests"
-      run: |
-        source ../scripts/setup-helics-ci-options.sh
-        export CTEST_OPTIONS="--output-on-failure"
-        echo "Running CI tests with flags ${CI_TEST_FLAGS}"
-        ../scripts/run-ci-tests.sh ${CI_TEST_FLAGS}
-      
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-boost
+            ${{ matrix.make_package }}
+            ${{ matrix.zmq_package }}
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Build HELICS-FMI
+        run: |
+          unset VCPKG_ROOT
+          cmake -S . -B build -G "${{ matrix.gen }}" -DCMAKE_BUILD_TYPE=Release -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DHELICS_DISABLE_WEBSERVER=ON ${{ matrix.zmq_options }}
+          cmake --build build --parallel 4
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure --no-tests=error --timeout 480 -L Continuous

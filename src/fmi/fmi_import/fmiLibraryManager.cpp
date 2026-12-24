@@ -10,6 +10,9 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmiImport.h"
 #include "fmiObjects.h"
 
+#include <memory>
+#include <string>
+
 std::shared_ptr<FmiLibrary> fmiLibraryManager::getLibrary(const std::string& libFile)
 {
     std::unique_lock<std::mutex> lock(libraryLock);

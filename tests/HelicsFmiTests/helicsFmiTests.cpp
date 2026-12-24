@@ -5,9 +5,20 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
-#include "FmiCoSimFederate.hpp"
-#include "helics/application_api/queryFunctions.hpp"
+#include "helics/application_api/Federate.hpp"
 
 #include "gtest/gtest.h"
-#include <filesystem>
-#include <future>
+
+namespace {
+class HelicsTestEnvironment: public ::testing::Environment {
+  public:
+    void TearDown() override { helics::cleanupHelicsLibrary(); }
+};
+}  // namespace
+
+int main(int argc, char* argv[])
+{
+    ::testing::InitGoogleTest(&argc, argv);
+    ::testing::AddGlobalTestEnvironment(new HelicsTestEnvironment);
+    return RUN_ALL_TESTS();
+}

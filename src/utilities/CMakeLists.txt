@@ -44,16 +44,24 @@ set(utilities_headers
 
 add_library(utilities STATIC ${utilities_sources} ${utilities_headers})
 
-set(SKIP_INSTALL_LIBRARIES ON)
+set(ZLIB_BUILD_MINIZIP OFF CACHE BOOL "" FORCE)
+set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(
-    ${PROJECT_SOURCE_DIR}/ThirdParty/Zlib/zlib-1.2.6 ${PROJECT_BINARY_DIR}/Zlib EXCLUDE_FROM_ALL
+    ${PROJECT_SOURCE_DIR}/ThirdParty/Zlib/zlib-1.3.2 ${PROJECT_BINARY_DIR}/Zlib EXCLUDE_FROM_ALL
 )
 
+set(GRIDDYN_MINIZIP_USE_EXISTING_ZLIB_TARGETS ON)
+set(MINIZIP_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(MINIZIP_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(MINIZIP_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(MINIZIP_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(
     ${PROJECT_SOURCE_DIR}/ThirdParty/Minizip ${PROJECT_BINARY_DIR}/Minizip EXCLUDE_FROM_ALL
 )
 
-target_link_libraries(utilities PUBLIC minizip::minizip zlib::zlib helics_fmi_base)
-
-set_target_properties(zlib minizip PROPERTIES FOLDER Extern)
+target_link_libraries(utilities PUBLIC MINIZIP::minizipstatic ZLIB::ZLIBSTATIC helics_fmi_base)
+set_target_properties(zlibstatic libminizipstatic PROPERTIES FOLDER Extern)
 install(TARGETS utilities LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)

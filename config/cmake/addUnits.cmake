@@ -20,7 +20,7 @@ if(NOT TARGET units::units)
         set(UNITS_INSTALL OFF CACHE INTERNAL "")
 
         if(NOT CMAKE_CXX_STANDARD)
-            set(CMAKE_CXX_STANDARD 17) # Supported values are ``11``, ``14``, ``17`` and ``20``.
+            set(CMAKE_CXX_STANDARD 23)
         endif()
 
         set(UNITS_BUILD_OBJECT_LIBRARY OFF CACHE INTERNAL "")

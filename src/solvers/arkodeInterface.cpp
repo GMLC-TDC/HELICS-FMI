@@ -25,13 +25,15 @@
 
 #include <cassert>
 #include <map>
+#include <memory>
+#include <string>
 #include <sunlinsol/sunlinsol_dense.h>
 #include <vector>
 
 namespace griddyn {
 namespace solvers {
-    int arkodeFunc(realtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
-    int arkodeJac(realtype time,
+    int arkodeFunc(sunrealtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
+    int arkodeJac(sunrealtype time,
                   N_Vector state,
                   N_Vector dstate_dt,
                   SUNMatrix J,
@@ -40,7 +42,7 @@ namespace solvers {
                   N_Vector tmp2,
                   N_Vector tmp3);
 
-    int arkodeRootFunc(realtype time, N_Vector state, realtype* gout, void* user_data);
+    int arkodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data);
 
     arkodeInterface::arkodeInterface(const std::string& objName): sundialsInterface(objName)
     {
@@ -61,7 +63,7 @@ namespace solvers {
     {
         // clear variables for CVode to use
         if (flags[initialized_flag]) {
-            ERKStepFree(&solverMem);
+            ARKodeFree(&solverMem);
         }
     }
 
@@ -101,7 +103,7 @@ namespace solvers {
 
         // allocate the solverMemory
         if (solverMem != nullptr) {
-            ERKStepFree(&(solverMem));
+            ARKodeFree(&(solverMem));
         }
 
         sundialsInterface::allocate(stateCount, numRoots);
@@ -145,9 +147,9 @@ namespace solvers {
         }
         if (checkStepUpdate) {
             if (flags[initialized_flag]) {
-                ERKStepSetMaxStep(solverMem, maxStep);
-                ERKStepSetMinStep(solverMem, minStep);
-                ERKStepSetInitStep(solverMem, step);
+                ARKodeSetMaxStep(solverMem, maxStep);
+                ARKodeSetMinStep(solverMem, minStep);
+                ARKodeSetInitStep(solverMem, step);
             }
         }
     }
@@ -181,27 +183,27 @@ namespace solvers {
         }
         // long int nni = 0;
         long int nst, nre, nfi = 0, netf, /*ncfn,*/ nge;
-        realtype tolsfac, hlast, hcur;
+        sunrealtype tolsfac, hlast, hcur;
 
-        int retval = ERKStepGetNumRhsEvals(solverMem, &nre);
+        int retval = ARKodeGetNumRhsEvals(solverMem, 0, &nre);
         check_flag(&retval, "ARKodeGetNumResEvals", 1);
 
-        // retval = ERKStepGetNumNonlinSolvIters (solverMem, &nni);
+        // retval = ARKodeGetNumNonlinSolvIters (solverMem, &nni);
         // check_flag (&retval, "ARKodeGetNumNonlinSolvIters", 1);
-        // retval = ERKStepGetNumNonlinSolvConvFails (solverMem, &ncfn);
+        // retval = ARKodeGetNumNonlinSolvConvFails (solverMem, &ncfn);
         // check_flag (&retval, "ARKodeGetNumNonlinSolvConvFails", 1);
 
-        retval = ERKStepGetNumSteps(solverMem, &nst);
+        retval = ARKodeGetNumSteps(solverMem, &nst);
         check_flag(&retval, "ARKodeGetNumSteps", 1);
-        retval = ERKStepGetNumErrTestFails(solverMem, &netf);
+        retval = ARKodeGetNumErrTestFails(solverMem, &netf);
         check_flag(&retval, "ARKodeGetNumErrTestFails", 1);
 
-        retval = ERKStepGetNumGEvals(solverMem, &nge);
+        retval = ARKodeGetNumGEvals(solverMem, &nge);
         check_flag(&retval, "ARKodeGetNumGEvals", 1);
-        ERKStepGetCurrentStep(solverMem, &hcur);
+        ARKodeGetCurrentStep(solverMem, &hcur);
 
-        ERKStepGetLastStep(solverMem, &hlast);
-        ERKStepGetTolScaleFactor(solverMem, &tolsfac);
+        ARKodeGetLastStep(solverMem, &hlast);
+        ARKodeGetTolScaleFactor(solverMem, &tolsfac);
 
         std::string logstr = "Arkode Run Statistics: \n";
 
@@ -230,11 +232,11 @@ namespace solvers {
         N_Vector eweight = NVECTOR_NEW(use_omp, svsize, ctx);
         N_Vector ele = NVECTOR_NEW(use_omp, svsize, ctx);
 
-        realtype* eldata = NVECTOR_DATA(use_omp, ele);
-        realtype* ewdata = NVECTOR_DATA(use_omp, eweight);
-        int retval = ERKStepGetErrWeights(solverMem, eweight);
+        sunrealtype* eldata = NVECTOR_DATA(use_omp, ele);
+        sunrealtype* ewdata = NVECTOR_DATA(use_omp, eweight);
+        int retval = ARKodeGetErrWeights(solverMem, eweight);
         check_flag(&retval, "ARKodeGetErrWeights", 1);
-        retval = ERKStepGetEstLocalErrors(solverMem, ele);
+        retval = ARKodeGetEstLocalErrors(solverMem, ele);
         check_flag(&retval, "ARKodeGetEstLocalErrors ", 1);
         std::string logstr = "Error Weight\tEstimated Local Errors\n";
         for (index_t kk = 0; kk < svsize; ++kk) {
@@ -293,7 +295,7 @@ namespace solvers {
         solverMem = ERKStepCreate(arkodeFunc, time0, state, ctx);
         check_flag(solverMem, "ARKStepCreate", 0);
 
-        int retval = ERKStepSetUserData(solverMem, this);
+        int retval = ARKodeSetUserData(solverMem, this);
         check_flag(&retval, "ARKodeSetUserData", 1);
 
         //  retval = ERKStepInit (solverMem, arkodeFunc, arkodeFunc, time0, state);
@@ -301,32 +303,32 @@ namespace solvers {
 
         if (rootCount > 0) {
             rootsfound.resize(rootCount);
-            retval = ERKStepRootInit(solverMem, rootCount, arkodeRootFunc);
+            retval = ARKodeRootInit(solverMem, rootCount, arkodeRootFunc);
             check_flag(&retval, "ARKodeRootInit", 1);
         }
 
         N_VConst(tolerance, abstols);
 
-        retval = ERKStepSVtolerances(solverMem, tolerance / 100, abstols);
+        retval = ARKodeSVtolerances(solverMem, tolerance / 100, abstols);
         check_flag(&retval, "ARKodeSVtolerances", 1);
 
-        retval = ERKStepSetMaxNumSteps(solverMem, 1500);
+        retval = ARKodeSetMaxNumSteps(solverMem, 1500);
         check_flag(&retval, "ARKodeSetMaxNumSteps", 1);
 
 #ifdef KLU_ENABLE
         if (flags[dense_flag]) {
-            J = SUNDenseMatrix(svsize, svsize);
+            J = SUNDenseMatrix(svsize, svsize, ctx);
             check_flag(J, "SUNDenseMatrix", 0);
             /* Create KLU solver object */
-            LS = SUNDenseLinearSolver(state, J);
+            LS = SUNLinSol_Dense(state, J, ctx);
             check_flag(LS, "SUNDenseLinearSolver", 0);
         } else {
             /* Create sparse SUNMatrix */
-            J = SUNSparseMatrix(svsize, svsize, jsize, CSR_MAT);
+            J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
             check_flag(J, "SUNSparseMatrix", 0);
 
             /* Create KLU solver object */
-            LS = SUNKLU(state, J);
+            LS = SUNLinSol_KLU(state, J, ctx);
             check_flag(LS, "SUNKLU", 0);
         }
 #else
@@ -337,29 +339,26 @@ namespace solvers {
         check_flag(LS, "SUNDenseLinearSolver", 0);
 #endif
 
-        //    retval = ERKStepSetLinearSolver (solverMem, LS, J);
+        //    retval = ARKodeSetLinearSolver (solverMem, LS, J);
 
         // check_flag (&retval, "IDADlsSetLinearSolver", 1);
 
-        // retval = ERKStepSetJacFn (solverMem, arkodeJac);
+        // retval = ARKodeSetJacFn (solverMem, arkodeJac);
         // check_flag (&retval, "IDADlsSetJacFn", 1);
 
-        // retval = ERKStepSetMaxNonlinIters (solverMem, 20);
+        // retval = ARKodeSetMaxNonlinIters (solverMem, 20);
         // check_flag (&retval, "ARKodeSetMaxNonlinIters", 1);
 
-        retval = ERKStepSetErrHandlerFn(solverMem, sundialsErrorHandlerFunc, this);
-        check_flag(&retval, "ARKodeSetErrHandlerFn", 1);
-
         if (maxStep > 0.0) {
-            retval = ERKStepSetMaxStep(solverMem, maxStep);
+            retval = ARKodeSetMaxStep(solverMem, maxStep);
             check_flag(&retval, "ARKodeSetMaxStep", 1);
         }
         if (minStep > 0.0) {
-            retval = ERKStepSetMinStep(solverMem, minStep);
+            retval = ARKodeSetMinStep(solverMem, minStep);
             check_flag(&retval, "ARKodeSetMinStep", 1);
         }
         if (step > 0.0) {
-            retval = ERKStepSetInitStep(solverMem, step);
+            retval = ARKodeSetInitStep(solverMem, step);
             check_flag(&retval, "ARKodeSetInitStep", 1);
         }
         setConstraints();
@@ -377,7 +376,7 @@ namespace solvers {
             rootsfound.resize(numRoots);
         }
         rootCount = numRoots;
-        int retval = ERKStepRootInit(solverMem, numRoots, arkodeRootFunc);
+        int retval = ARKodeRootInit(solverMem, numRoots, arkodeRootFunc);
         check_flag(&retval, "ARKodeRootInit", 1);
     }
 
@@ -398,11 +397,11 @@ namespace solvers {
         ++solverCallCount;
         icCount = 0;
         double tret;
-        int retval = ERKStepEvolve(solverMem,
-                                   tStop,
-                                   state,
-                                   &tret,
-                                   (stepMode == step_mode::normal) ? ARK_NORMAL : ARK_ONE_STEP);
+        int retval = ARKodeEvolve(solverMem,
+                                  tStop,
+                                  state,
+                                  &tret,
+                                  (stepMode == step_mode::normal) ? ARK_NORMAL : ARK_ONE_STEP);
         tReturn = tret;
         check_flag(&retval, "ARKodeSolve", 1, false);
 
@@ -414,7 +413,7 @@ namespace solvers {
 
     void arkodeInterface::getRoots()
     {
-        int ret = ERKStepGetRootInfo(solverMem, rootsfound.data());
+        int ret = ARKodeGetRootInfo(solverMem, rootsfound.data());
         check_flag(&ret, "ARKodeGetRootInfo", 1);
     }
 
@@ -432,7 +431,7 @@ namespace solvers {
     }
 
     // CVode C Functions
-    int arkodeFunc(realtype time, N_Vector state, N_Vector dstate_dt, void* user_data)
+    int arkodeFunc(sunrealtype time, N_Vector state, N_Vector dstate_dt, void* user_data)
     {
         auto sd = reinterpret_cast<arkodeInterface*>(user_data);
         sd->funcCallCount++;
@@ -464,7 +463,7 @@ namespace solvers {
         return ret;
     }
 
-    int arkodeRootFunc(realtype time, N_Vector state, realtype* gout, void* user_data)
+    int arkodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data)
     {
         auto sd = reinterpret_cast<arkodeInterface*>(user_data);
         sd->sobj->rootFindingFunction(
@@ -473,7 +472,7 @@ namespace solvers {
         return FUNCTION_EXECUTION_SUCCESS;
     }
 
-    int arkodeJac(realtype time,
+    int arkodeJac(sunrealtype time,
                   N_Vector state,
                   N_Vector dstate_dt,
                   SUNMatrix J,

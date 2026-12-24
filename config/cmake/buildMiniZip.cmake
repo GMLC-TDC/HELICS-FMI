@@ -37,7 +37,10 @@ ExternalProject_Add(minizip
         -DCMAKE_INSTALL_PREFIX=${binary_dir_string}
         -DCMAKE_BUILD_TYPE=\$\{CMAKE_BUILD_TYPE\}
         -DCMAKE_MODULE_PATH=${project_src_dir_string}/config/cmake
-        -DZLIB_LOCATION=${zlib_includes_string}
+        -DCMAKE_PREFIX_PATH=${zlib_includes_string}
+        -DMINIZIP_BUILD_SHARED=OFF
+        -DMINIZIP_BUILD_STATIC=ON
+        -DMINIZIP_BUILD_TESTING=OFF
         -DCMAKE_C_COMPILER=${c_compiler_string}
         -DCMAKE_LINKER=${linker_string}
         -DCMAKE_POSITION_INDEPENDENT_CODE=${CMAKE_POSITION_INDEPENDENT_CODE}

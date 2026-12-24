@@ -27,7 +27,7 @@ class BrokerApp;
 class Core;
 }  // namespace helics
 
-class readerElement;
+class ReaderElement;
 
 namespace helicsfmi {
 
@@ -91,7 +91,7 @@ class FmiRunner {
 
   private:
     void runnerLog(int loggingLevel, std::string_view message);
-    int loadFile(readerElement& elem);
+    int loadFile(ReaderElement& elem);
     int errorTerminate(int errorCode);
     /// @brief  find the full path for a file name
     /// @param file the filename
@@ -99,7 +99,7 @@ class FmiRunner {
     [[nodiscard]] std::string getFilePath(const std::string& file) const;
 
     int startBroker();
-    int loadSystemFile(readerElement& system, const std::string& inputFile);
+    int loadSystemFile(ReaderElement& system, const std::string& inputFile);
 
     /// @brief  make any specified connections
     /// @return EXIT_SUCCESS if no errors, other if something went wrong

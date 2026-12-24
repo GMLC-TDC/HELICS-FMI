@@ -82,6 +82,7 @@ if [[ "$NO_CTEST" == "true" ]]; then
 else
     # Include releasetest or coveragetest in the branch name to run a longer set of tests
     export CTEST_OUTPUT_ON_FAILURE=true
+    CTEST_OPTIONS+=" --no-tests=error"
 
     if [[ "$TEST_CONFIG_GIVEN" == "true" ]]; then
         test_label=$(tr '[:upper:]' '[:lower:]' <<<"$TEST_CONFIG")

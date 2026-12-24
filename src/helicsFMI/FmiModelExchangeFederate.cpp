@@ -12,6 +12,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "solvers/solverInterface.h"
 
 #include <iostream>
+#include <memory>
+#include <string>
 #include <utility>
 
 namespace helicsfmi {
@@ -33,7 +35,7 @@ FmiModelExchangeFederate::FmiModelExchangeFederate(const std::string& name,
 FmiModelExchangeFederate::FmiModelExchangeFederate(const std::string& name,
                                                    std::shared_ptr<fmi2ModelExchangeObject> obj,
                                                    const helics::FederateInfo& fedInfo)
-try : fed(name, fedInfo), me(std::move(obj)) {
+try: fed(name, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {
@@ -60,7 +62,7 @@ FmiModelExchangeFederate::FmiModelExchangeFederate(const std::string& name,
                                                    std::shared_ptr<fmi2ModelExchangeObject> obj,
                                                    helics::CoreApp& core,
                                                    const helics::FederateInfo& fedInfo)
-try : fed(name, core, fedInfo), me(std::move(obj)) {
+try: fed(name, core, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {

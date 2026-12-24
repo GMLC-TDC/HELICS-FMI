@@ -1,41 +1,22 @@
 clone_depth: 1
 
-version: 0.2.0.{build}
+branches:
+  only:
+    - main
 
-image: Visual Studio 2015
+version: 0.9.0.{build}
 
-platform:
-  - x64
-
-configuration:
-  - Release
+image: Visual Studio 2022
+platform: x64
+configuration: Release
 
 install:
   - git submodule update --init --recursive
+  - bash .ci/install-boost-headers.sh 1.91.0 5734305f40a76c30f951c9abd409a45a2a19fb546efe4162119250bbe4d3a463 "$APPVEYOR_BUILD_FOLDER/ci-boost"
 
-before_build:
-  - mkdir build
-  - cd build
-  - cmake .. -G "Visual Studio 14 2015 Win64" -DAUTOBUILD_HELICS=ON -DBUILD_RELEASE_ONLY=ON
-  - cd ..
-
-build:
-  project: build/HELICS-fmi.sln
-  parallel: true
-  verbosity: minimal
-
-after_build:
+build_script:
+  - cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DBOOST_INSTALL_PATH=%APPVEYOR_BUILD_FOLDER%/ci-boost" -DHELICS_FMI_HELICS_PACKAGE_DOWNLOAD=ON -DHELICS_FMI_DISABLE_VCPKG=ON
+  - cmake --build build --config Release --parallel 4
 
 test_script:
-  - cd build
-  # For controlling which tests get run:
-  # ctest -I <start>,<end>,<stride>,<list of test numbers>
-  # 1 = common_tests
-  # 2 = core tests
-  # 3 = application api tests
-  # 4 = c interface tests
-  # 5 = app tests
-  # 6 = travis_tests
-  # - ctest -C Release --verbose --timeout 120 -I 0,0,0,1
-
-artifacts:
+  - ctest --test-dir build -C Release --output-on-failure --no-tests=error --timeout 480 -L Continuous

@@ -7,11 +7,15 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmiInfo.h"
 
-#include "formatInterpreters/tinyxml2ReaderElement.h"
+#include "formatInterpreters/XmlReaderElement.h"
 #include "gmlc/utilities/stringConversion.h"
 #include "units/units.hpp"
 
+#include <map>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 using gmlc::utilities::convertToLowerCase;
 
@@ -24,7 +28,7 @@ FmiInfo::FmiInfo(const std::string& fileName)
 
 int FmiInfo::loadFile(const std::string& fileName)
 {
-    std::shared_ptr<readerElement> reader = std::make_shared<tinyxml2ReaderElement>(fileName);
+    std::shared_ptr<ReaderElement> reader = std::make_shared<XmlReaderElement>(fileName);
     if (!reader->isValid()) {
         return (-1);
     }
@@ -55,7 +59,7 @@ static const std::map<std::string, int> flagMap{
     {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
     {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
 
-void loadFmuFlag(std::bitset<32>& capabilities, const readerAttribute& att)
+void loadFmuFlag(std::bitset<32>& capabilities, const ReaderAttribute& att)
 {
     auto fnd = flagMap.find(att.getName());
     if (fnd != flagMap.end()) {
@@ -284,7 +288,7 @@ const std::vector<std::pair<index_t, int>>& FmiInfo::getUnknownDependencies(int 
     return unknownDep.getSet(variableIndex);
 }
 
-void FmiInfo::loadFmiHeader(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
 {
     auto att = reader->getFirstAttribute();
     while (att.isValid()) {
@@ -354,9 +358,9 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<readerElement>& reader)
     }
 }
 
-static void loadUnitInfo(std::shared_ptr<readerElement>& reader, FmiUnit& unitInfo);
+static void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo);
 
-void FmiInfo::loadUnitInformation(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadUnitInformation(std::shared_ptr<ReaderElement>& reader)
 {
     reader->bookmark();
     reader->moveToFirstChild("UnitDefinitions");
@@ -379,7 +383,7 @@ void FmiInfo::loadUnitInformation(std::shared_ptr<readerElement>& reader)
     reader->restore();
 }
 
-static void loadUnitInfo(std::shared_ptr<readerElement>& reader, FmiUnit& unitInfo)
+static void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
 {
     static std::map<std::string_view, units::precise_unit> baseUnitMap{{"m", units::precise::m},
                                                                        {"s", units::precise::s},
@@ -430,9 +434,9 @@ static void loadUnitInfo(std::shared_ptr<readerElement>& reader, FmiUnit& unitIn
     build = units::precise_unit(unitInfo.factor, build);
 }
 
-static void loadTypeInfo(std::shared_ptr<readerElement>& reader, FmiTypeDefinition& typeInfo);
+static void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo);
 
-void FmiInfo::loadTypeInformation(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadTypeInformation(std::shared_ptr<ReaderElement>& reader)
 {
     reader->bookmark();
     reader->moveToFirstChild("TypeDefinitions");
@@ -455,7 +459,7 @@ void FmiInfo::loadTypeInformation(std::shared_ptr<readerElement>& reader)
     reader->restore();
 }
 
-void FmiInfo::loadLoggingInformation(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadLoggingInformation(std::shared_ptr<ReaderElement>& reader)
 {
     reader->bookmark();
     reader->moveToFirstChild("LogCategories");
@@ -473,7 +477,7 @@ void FmiInfo::loadLoggingInformation(std::shared_ptr<readerElement>& reader)
     reader->restore();
 }
 
-static void loadTypeInfo(std::shared_ptr<readerElement>& reader, FmiTypeDefinition& typeInfo)
+static void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo)
 {
     typeInfo.name = reader->getAttributeText("name");
     if (reader->hasAttribute("description")) {
@@ -545,10 +549,10 @@ static void loadTypeInfo(std::shared_ptr<readerElement>& reader, FmiTypeDefiniti
     }
 }
 /** load a single variable information from the XML
-@param[in] reader the readerElement to load from
+@param[in] reader the ReaderElement to load from
 @param[out] vInfo the variable information to store the data to
 */
-static void loadVariableInfo(std::shared_ptr<readerElement>& reader, VariableInformation& vInfo);
+static void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo);
 
 /*
 valueReference="100663424"
@@ -558,7 +562,7 @@ variability="tunable"
 
 static const std::string ScalarVString("ScalarVariable");
 
-void FmiInfo::loadVariables(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadVariables(std::shared_ptr<ReaderElement>& reader)
 {
     reader->bookmark();
     reader->moveToFirstChild("ModelVariables");
@@ -605,7 +609,7 @@ void FmiInfo::loadVariables(std::shared_ptr<readerElement>& reader)
     reader->restore();
 }
 
-static void loadVariableInfo(std::shared_ptr<readerElement>& reader, VariableInformation& vInfo)
+static void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo)
 {
     auto att = reader->getFirstAttribute();
     while (att.isValid()) {
@@ -735,7 +739,7 @@ static const std::string unknownString("Unknown");
 static const std::string depString("dependencies");
 static const std::string depKindString("dependenciesKind");
 
-static void loadDependencies(std::shared_ptr<readerElement>& reader,
+static void loadDependencies(std::shared_ptr<ReaderElement>& reader,
                              std::vector<int>& store,
                              matrixData<int>& depData)
 {
@@ -762,7 +766,7 @@ static void loadDependencies(std::shared_ptr<readerElement>& reader,
     reader->moveToParent();
 }
 
-void FmiInfo::loadStructure(std::shared_ptr<readerElement>& reader)
+void FmiInfo::loadStructure(std::shared_ptr<ReaderElement>& reader)
 {
     reader->bookmark();
     // get the output dependencies

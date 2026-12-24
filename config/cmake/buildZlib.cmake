@@ -32,7 +32,7 @@ function(build_zlib)
     cmake_minimum_required(VERSION 3.5)
     include(ExternalProject)
 ExternalProject_Add(zlib
-    SOURCE_DIR ${PROJECT_SOURCE_DIR}/ThirdParty/Zlib/zlib-1.2.6
+    SOURCE_DIR ${PROJECT_SOURCE_DIR}/ThirdParty/Zlib/zlib-1.3.2
     DOWNLOAD_COMMAND "
         "
     UPDATE_COMMAND "
@@ -42,7 +42,9 @@ ExternalProject_Add(zlib
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${AUTOBUILD_INSTALL_PATH}
         -DCMAKE_BUILD_TYPE=\$\{CMAKE_BUILD_TYPE\}
-        -DBUILD_SHARED_LIBS=OFF
+        -DZLIB_BUILD_SHARED=OFF
+        -DZLIB_BUILD_STATIC=ON
+        -DZLIB_BUILD_TESTING=OFF
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
         -DCMAKE_LINKER=${CMAKE_LINKER}
         -DCMAKE_POSITION_INDEPENDENT_CODE=${CMAKE_POSITION_INDEPENDENT_CODE}

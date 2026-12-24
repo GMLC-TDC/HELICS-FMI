@@ -155,7 +155,7 @@ class FmiVariableSet {
     std::vector<fmi2ValueReference> vrset;
 };
 
-class readerElement;
+class ReaderElement;
 /** class to extract and store the information in an FMU XML file*/
 class FmiInfo {
   private:
@@ -231,12 +231,12 @@ class FmiInfo {
     const std::vector<std::pair<index_t, int>>& getUnknownDependencies(int variableIndex) const;
 
   private:
-    void loadFmiHeader(std::shared_ptr<readerElement>& reader);
-    void loadVariables(std::shared_ptr<readerElement>& reader);
-    void loadUnitInformation(std::shared_ptr<readerElement>& reader);
-    void loadTypeInformation(std::shared_ptr<readerElement>& reader);
-    void loadLoggingInformation(std::shared_ptr<readerElement>& reader);
-    void loadStructure(std::shared_ptr<readerElement>& reader);
+    void loadFmiHeader(std::shared_ptr<ReaderElement>& reader);
+    void loadVariables(std::shared_ptr<ReaderElement>& reader);
+    void loadUnitInformation(std::shared_ptr<ReaderElement>& reader);
+    void loadTypeInformation(std::shared_ptr<ReaderElement>& reader);
+    void loadLoggingInformation(std::shared_ptr<ReaderElement>& reader);
+    void loadStructure(std::shared_ptr<ReaderElement>& reader);
 };
 
 enum class FmuMode {

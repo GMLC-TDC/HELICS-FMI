@@ -28,6 +28,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <memory>
+#include <string>
 
 namespace griddyn {
 namespace solvers {
@@ -39,13 +41,19 @@ namespace solvers {
 
     sundialsInterface::sundialsInterface(const std::string& objName): SolverInterface(objName)
     {
-        SUNContext_Create(nullptr, &ctx);
+        int retval = SUNContext_Create(SUN_COMM_NULL, &ctx);
+        check_flag(&retval, "SUNContext_Create", 1);
+        retval = SUNContext_PushErrHandler(ctx, sundialsErrorHandlerFunc, this);
+        check_flag(&retval, "SUNContext_PushErrHandler", 1);
         tolerance = 1e-8;
     }
     sundialsInterface::sundialsInterface(SolvableObject* solveObj, const solverMode& sMode):
         SolverInterface(solveObj, sMode)
     {
-        SUNContext_Create(nullptr, &ctx);
+        int retval = SUNContext_Create(SUN_COMM_NULL, &ctx);
+        check_flag(&retval, "SUNContext_Create", 1);
+        retval = SUNContext_PushErrHandler(ctx, sundialsErrorHandlerFunc, this);
+        check_flag(&retval, "SUNContext_PushErrHandler", 1);
         tolerance = 1e-8;
     }
 
@@ -221,7 +229,7 @@ namespace solvers {
         }
         switch (sparseReInitModes) {
             case sparse_reinit_modes::refactor: {
-                int retval = SUNKLUReInit(LS, J, maxNNZ, 2);
+                int retval = SUNLinSol_KLUReInit(LS, J, maxNNZ, SUNKLU_REINIT_PARTIAL);
                 check_flag(&retval, "SUNKLUReInit", 1);
             } break;
             case sparse_reinit_modes::resize:
@@ -229,11 +237,11 @@ namespace solvers {
                 {
                     if (maxNNZ > SM_NNZ_S(J)) {
                         SUNMatDestroy(J);
-                        J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT);
-                        int retval = SUNKLUReInit(LS, J, maxNNZ, 2);
+                        J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
+                        int retval = SUNLinSol_KLUReInit(LS, J, maxNNZ, SUNKLU_REINIT_PARTIAL);
                         check_flag(&retval, "SUNKLUReInit", 1);
                     } else {
-                        int retval = SUNKLUReInit(LS, J, maxNNZ, 2);
+                        int retval = SUNLinSol_KLUReInit(LS, J, maxNNZ, SUNKLU_REINIT_PARTIAL);
                         check_flag(&retval, "SUNKLUReInit", 1);
                     }
                 }
@@ -314,18 +322,21 @@ namespace solvers {
     }
 
     // Error handling function for Sundials
-    void sundialsErrorHandlerFunc(int error_code,
-                                  const char* module,
+    void sundialsErrorHandlerFunc(int line,
                                   const char* function,
-                                  char* msg,
-                                  void* user_data)
+                                  const char* file,
+                                  const char* msg,
+                                  SUNErrCode error_code,
+                                  void* user_data,
+                                  SUNContext /*context*/)
     {
         if (error_code == 0) {
             return;
         }
-        auto sd = reinterpret_cast<SolverInterface*>(user_data);
-        std::string message = "SUNDIALS ERROR(" + std::to_string(error_code) + ") in Module (" +
-            std::string(module) + ") function " + std::string(function) + "::" + std::string(msg);
+        auto* sd = static_cast<sundialsInterface*>(user_data);
+        std::string message = "SUNDIALS ERROR(" + std::to_string(error_code) + ") in " +
+            std::string(file) + ":" + std::to_string(line) + " function " + std::string(function) +
+            "::" + std::string(msg);
         sd->logMessage(error_code, message);
     }
 
@@ -342,8 +353,8 @@ namespace solvers {
     }
 #define CHECK_JACOBIAN 0
 
-    int sundialsJac(realtype time,
-                    realtype cj,
+    int sundialsJac(sunrealtype time,
+                    sunrealtype cj,
                     N_Vector state,
                     N_Vector dstate_dt,
                     SUNMatrix J,

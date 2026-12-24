@@ -7,21 +7,21 @@
 [submodule "ThirdParty/utilities"]
 	path = ThirdParty/utilities
 	url = ../../GMLC-TDC/utilities.git
-[submodule "ThirdParty/fmtlib"]
-	path = ThirdParty/fmtlib
-	url = ../../fmtlib/fmt.git
 [submodule "ThirdParty/sundials"]
 	path = ThirdParty/sundials
 	url = ../../LLNL/sundials.git
-[submodule "ThirdParty/jsoncpp"]
-	path = ThirdParty/jsoncpp
-	url = ../../open-source-parsers/jsoncpp.git
 [submodule "ThirdParty/concurrency"]
 	path = ThirdParty/concurrency
 	url = ../concurrency.git
-[submodule "ThirdParty/toml"]
-	path = ThirdParty/toml
-	url = ../../ToruNiina/toml11
 [submodule "ThirdParty/reference"]
 	path = ThirdParty/reference
 	url = https://github.com/modelica/Reference-FMUs
+[submodule "ThirdParty/pugixml"]
+	path = ThirdParty/pugixml
+	url = https://github.com/zeux/pugixml
+[submodule "ThirdParty/tomlplusplus"]
+	path = ThirdParty/tomlplusplus
+	url = https://github.com/marzer/tomlplusplus.git
+[submodule "ThirdParty/googletest"]
+	path = ThirdParty/googletest
+	url = https://github.com/google/googletest.git

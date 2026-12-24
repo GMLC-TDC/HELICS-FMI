@@ -1,16 +1,33 @@
-set(BUILD_CVODES OFF CACHE INTERNAL "")
-set(BUILD_IDAS OFF CACHE INTERNAL "")
-set(BUILD_IDA OFF CACHE INTERNAL "")
-set(BUILD_KINSOL OFF CACHE INTERNAL "")
+foreach(
+    deprecated_option IN
+    ITEMS BUILD_CVODES
+          BUILD_IDAS
+          BUILD_IDA
+          BUILD_KINSOL
+          EXAMPLES_ENABLE_C
+          EXAMPLES_ENABLE_CXX
+)
+    unset(${deprecated_option} CACHE)
+endforeach()
+set(SUNDIALS_ENABLE_CVODES OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_IDAS OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_IDA OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_KINSOL OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_CVODE ON CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_ARKODE ON CACHE INTERNAL "")
 set(BUILD_SHARED_LIBS OFF CACHE INTERNAL "")
 set(BUILD_STATIC_LIBS ON CACHE INTERNAL "")
-set(EXAMPLES_ENABLE_C OFF CACHE INTERNAL "")
-set(EXAMPLES_ENABLE_CXX OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_C_EXAMPLES OFF CACHE INTERNAL "")
+set(SUNDIALS_ENABLE_CXX_EXAMPLES OFF CACHE INTERNAL "")
 set(EXAMPLES_INSTALL OFF CACHE INTERNAL "")
 set(SUNDIALS_INDEX_SIZE 32 CACHE INTERNAL "")
+set(SUNDIALS_TEST_ENABLE_DEV_TESTS OFF CACHE INTERNAL "")
+set(SUNDIALS_TEST_ENABLE_UNIT_TESTS OFF CACHE INTERNAL "")
 
 if(ENABLE_KLU)
-    set(ENABLE_KLU ON INTERNAL "")
+    set(SUNDIALS_ENABLE_KLU ON CACHE INTERNAL "")
+else()
+    set(SUNDIALS_ENABLE_KLU OFF CACHE INTERNAL "")
 endif(ENABLE_KLU)
 
 add_subdirectory(ThirdParty/sundials)
@@ -40,8 +57,8 @@ set(SUNDIALS_LIBRARIES
     sundials_sunmatrixsparse_static
     sundials_sunnonlinsolfixedpoint_static
     sundials_sunnonlinsolnewton_static
-    sundials_generic_static
-    sundials_generic_obj_static
+    sundials_core_static
+    sundials_core_obj_static
     sundials_nvecmanyvector_obj_static
     sundials_nvecmanyvector_static
     sundials_nvecserial_obj_static

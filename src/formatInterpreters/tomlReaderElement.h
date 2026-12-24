@@ -1,31 +1,38 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2014-2018, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
+
 #pragma once
 
 #include "readerElement.h"
 
 #include <memory>
 #include <string>
+#include <toml++/toml.hpp>
 #include <vector>
 
-class tomlElement;
+class TomlElement;
 
-/** @brief class defines a reader element around the toml reader*/
-class tomlReaderElement: public readerElement {
+/** ReaderElement adapter for TOML documents.
+ *
+ * Tables and arrays are exposed through the common child and sibling
+ * navigation interface. Table entries are traversed in source order.
+ */
+class TomlReaderElement: public ReaderElement {
   public:
-    tomlReaderElement();
-    explicit tomlReaderElement(const std::string& fileName);
+    /** Creates an empty TOML reader. */
+    TomlReaderElement();
 
-    std::shared_ptr<readerElement> clone() const override;
+    /** Loads a TOML file.
+     * Check isValid() after construction to determine whether loading
+     * succeeded.
+     * @param[in] fileName path to the TOML file
+     */
+    explicit TomlReaderElement(const std::string& fileName);
+
+    std::shared_ptr<ReaderElement> clone() const override;
 
     virtual bool isValid() const override;
     virtual bool isDocument() const override;
@@ -40,14 +47,14 @@ class tomlReaderElement: public readerElement {
     virtual bool hasAttribute(const std::string& attributeName) const override;
     virtual bool hasElement(const std::string& elementName) const override;
 
-    virtual readerAttribute getFirstAttribute() override;
-    virtual readerAttribute getNextAttribute() override;
-    virtual readerAttribute getAttribute(const std::string& attributeName) const override;
+    virtual ReaderAttribute getFirstAttribute() override;
+    virtual ReaderAttribute getNextAttribute() override;
+    virtual ReaderAttribute getAttribute(const std::string& attributeName) const override;
     virtual std::string getAttributeText(const std::string& attributeName) const override;
     virtual double getAttributeValue(const std::string& attributeName) const override;
 
-    virtual std::shared_ptr<readerElement> firstChild() const override;
-    virtual std::shared_ptr<readerElement> firstChild(const std::string& childName) const override;
+    virtual std::shared_ptr<ReaderElement> firstChild() const override;
+    virtual std::shared_ptr<ReaderElement> firstChild(const std::string& childName) const override;
 
     virtual void moveToNextSibling() override;
     virtual void moveToNextSibling(const std::string& siblingName) override;
@@ -57,21 +64,18 @@ class tomlReaderElement: public readerElement {
 
     virtual void moveToParent() override;
 
-    virtual std::shared_ptr<readerElement> nextSibling() const override;
-    virtual std::shared_ptr<readerElement>
+    virtual std::shared_ptr<ReaderElement> nextSibling() const override;
+    virtual std::shared_ptr<ReaderElement>
         nextSibling(const std::string& siblingName) const override;
 
     virtual void bookmark() override;
     virtual void restore() override;
 
   private:
-    void clear();
+    std::shared_ptr<const toml::table> mDoc = nullptr;  //!< document root
+    std::vector<std::shared_ptr<TomlElement>> mParents;
+    std::shared_ptr<TomlElement> mCurrent = nullptr;
+    int mIteratorCount = 0;
 
-  private:
-    std::shared_ptr<tomlElement> doc;  //!< document root
-    std::vector<std::shared_ptr<tomlElement>> parents;
-    std::shared_ptr<tomlElement> current;
-    int iteratorCount = 0;
-
-    std::vector<std::shared_ptr<tomlReaderElement>> bookmarks;
+    std::vector<std::shared_ptr<TomlReaderElement>> mBookmarks;
 };

@@ -7,17 +7,17 @@ Executable and other tools to allow [Functional Mockup units](https://fmi-standa
 
 ## Building
 
-HELICS-FMI uses cmake for build system generation. It requires HELICS 3.3 or greater to operate.
+HELICS-FMI requires CMake 3.28 or newer, a compiler and standard library supporting C++23, Boost 1.83 or newer, and HELICS 3.7.1 or newer with its C++ and apps libraries enabled.
 
 ### Windows
 
 For building with Visual Studio the cmake-gui is recommended.
 Set the build directory to an empty path, for example HELICS-FMI/build, and the source directory to the HELICS-FMI directory.
-HELICS-FMI will attempt to locate an existing HELICS installation and use those files. If one does not exist HELICS will automatically download and build it.
+HELICS-FMI will attempt to locate an existing HELICS installation and use those files. If one does not exist, enable `HELICS_FMI_HELICS_SUBPROJECT` to build HELICS from source or `HELICS_FMI_HELICS_PACKAGE_DOWNLOAD` to download the 64-bit MSVC SDK.
 
 ### Linux and others
 
-The process is the same as for Windows, with the exception that HELICS will not automatically build unless the AUTOBUILD_HELICS option is enabled.
+Use `HELICS_FMI_HELICS_SUBPROJECT` on other platforms to build HELICS from source.
 
 ## Executing
 

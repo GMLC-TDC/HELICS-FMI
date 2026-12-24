@@ -38,8 +38,8 @@
 #include <sundials/sundials_types.h>
 #include <sunmatrix/sunmatrix_sparse.h> /* access to sparse SUNMatrix */
 
-#define ONE RCONST(1.0)
-#define ZERO RCONST(0.0)
+#define ONE SUN_RCONST(1.0)
+#define ZERO SUN_RCONST(0.0)
 
 #define MEASURE_TIMINGS 0
 
@@ -47,11 +47,13 @@
 
 namespace griddyn {
 namespace solvers {
-    void sundialsErrorHandlerFunc(int error_code,
-                                  const char* module,
+    void sundialsErrorHandlerFunc(int line,
                                   const char* function,
-                                  char* msg,
-                                  void* user_data);
+                                  const char* file,
+                                  const char* msg,
+                                  SUNErrCode error_code,
+                                  void* user_data,
+                                  SUNContext context);
 
 #ifdef KLU_ENABLE
     /** @brief check if the matrix is setup already
@@ -73,7 +75,7 @@ namespace solvers {
     */
     class sundialsInterface: public SolverInterface {
       protected:
-        SUNContext ctx;
+        SUNContext ctx = nullptr;
         solver_index_type maxNNZ = 0;  //!< the maximum number of non-zeros that might be needed
         bool use_omp = false;  //!< helper variable to handle omp functionality
         N_Vector state = nullptr;  //!< state vector
@@ -116,8 +118,8 @@ namespace solvers {
         */
         void* getSolverMem() const { return solverMem; }
 
-        friend int sundialsJac(realtype time,
-                               realtype cj,
+        friend int sundialsJac(sunrealtype time,
+                               sunrealtype cj,
                                N_Vector state,
                                N_Vector dstate_dt,
                                SUNMatrix J,
@@ -129,8 +131,8 @@ namespace solvers {
         void KLUReInit(sparse_reinit_modes sparseReInitMode);
     };
 
-    int sundialsJac(realtype time,
-                    realtype cj,
+    int sundialsJac(sunrealtype time,
+                    sunrealtype cj,
                     N_Vector state,
                     N_Vector dstate_dt,
                     SUNMatrix J,

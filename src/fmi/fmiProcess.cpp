@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
 #define VERSION_STRING "FMIprocess version 0.1 2015-4-30"
 // using namespace boost;

@@ -36,6 +36,7 @@ target_link_libraries(fmi-tests PRIVATE helics_fmi_test_base)
 target_link_libraries(fmi-tests PUBLIC fmiLibrary)
 
 add_test(NAME fmi-tests COMMAND fmi-tests --log_level=test_suite --report_level=short)
+set_tests_properties(fmi-tests PROPERTIES LABELS "Continuous;Daily")
 
 target_compile_definitions(
     fmi-tests PRIVATE -DHELICS_BIN_LOC=\"${CMAKE_BINARY_DIR}/src/helics-fmi/\"

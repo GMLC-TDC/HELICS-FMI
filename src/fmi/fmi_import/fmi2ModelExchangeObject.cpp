@@ -7,6 +7,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmiObjects.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 fmi2ModelExchangeObject::fmi2ModelExchangeObject(
     const std::string& fmuname,
     fmi2Component cmp,

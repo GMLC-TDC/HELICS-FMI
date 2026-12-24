@@ -8,8 +8,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helicsFmiRunner.hpp"
 
 #include "fmi/fmi_import/fmiImport.h"
+#include "formatInterpreters/XmlReaderElement.h"
 #include "formatInterpreters/jsonReaderElement.h"
-#include "formatInterpreters/tinyxml2ReaderElement.h"
 #include "formatInterpreters/tomlReaderElement.h"
 #include "helics-fmi/helics-fmi-config.h"
 #include "helics/application_api/BrokerApp.hpp"
@@ -23,9 +23,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helicsFMI/FmiModelExchangeFederate.hpp"
 
 #include <filesystem>
-#include <fmt/format.h>
+#include <format>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace helicsfmi {
 
@@ -77,12 +81,12 @@ std::unique_ptr<CLI::App> FmiRunner::generateCLI()
 {
     auto app = std::make_unique<CLI::App>("HELICS-FMI for loading and executing FMU's with HELICS",
                                           "helics-fmi");
-    app->add_flag_function(
+    app->set_version_flag(
         "-v,--version",
-        [](size_t) {
-            std::cout << "HELICS VERSION " << helics::versionString << '\n';
-            std::cout << "HELICS_FMI_VERSION " << HELICS_FMI_VERSION_STRING << '\n';
-            throw(CLI::Success());
+        []() {
+            return std::format("HELICS VERSION {}\nHELICS_FMI_VERSION {}",
+                               helics::versionString,
+                               HELICS_FMI_VERSION_STRING);
         },
         "specify the versions of helics and helics-fmi");
     app->validate_positionals()->validate_optional_arguments();
@@ -112,7 +116,7 @@ std::unique_ptr<CLI::App> FmiRunner::generateCLI()
                     "arguments to pass to an automatically generated broker");
     app->set_help_flag("-h,-?,--help", "print this help module");
     app->allow_extras();
-    app->set_config("--config-file");
+    app->set_config("--config-file,--config");
 
     app->add_option("--output_variables", output_variables, "Specify outputs of the FMU by name")
         ->ignore_underscore()
@@ -189,14 +193,14 @@ int FmiRunner::load()
         }
     }
     catch (const helics::HelicsException& e) {
-        LOG_ERROR(fmt::format("error loading federateInfo from file :{}", e.what()));
+        LOG_ERROR(std::format("error loading federateInfo from file :{}", e.what()));
         return errorTerminate(FILE_PROCESSING_ERROR);
     }
     if (const int result = startBroker(); result != 0) {
         return result;
     }
     LOG_SUMMARY(
-        fmt::format("starting core with args {}", helics::generateFullCoreInitString(fedInfo)));
+        std::format("starting core with args {}", helics::generateFullCoreInitString(fedInfo)));
 
     core = std::make_unique<helics::CoreApp>(fedInfo.coreType,
                                              helics::generateFullCoreInitString(fedInfo));
@@ -231,7 +235,7 @@ int FmiRunner::load()
         }
         try {
             if (!fmi.loadFMU(inputFile, extractPath)) {
-                LOG_ERROR(fmt::format("error loading fmu: error code={}", fmi.getErrorCode()));
+                LOG_ERROR(std::format("error loading fmu: error code={}", fmi.getErrorCode()));
                 return errorTerminate(INVALID_FMU);
             }
             if (cosimFmu && fmi.checkFlag(fmuCapabilityFlags::coSimulationCapable)) {
@@ -262,23 +266,23 @@ int FmiRunner::load()
             }
         }
         catch (const std::exception& e) {
-            LOG_ERROR(fmt::format("error creating federate fmu: {}", e.what()));
+            LOG_ERROR(std::format("error creating federate fmu: {}", e.what()));
             return errorTerminate(FMU_ERROR);
         }
     } else if ((ext == ".json") || (ext == ".JSON")) {
-        jsonReaderElement system(inputFile);
+        JsonReaderElement system(inputFile);
         const int result = loadSystemFile(system, inputFile);
         if (result != EXIT_SUCCESS) {
             return result;
         }
     } else if ((ext == ".toml") || (ext == ".TOML")) {
-        tomlReaderElement system(inputFile);
+        TomlReaderElement system(inputFile);
         const int result = loadSystemFile(system, inputFile);
         if (result != EXIT_SUCCESS) {
             return result;
         }
     } else if ((ext == ".xml") || (ext == ".XML")) {
-        tinyxml2ReaderElement system(inputFile);
+        XmlReaderElement system(inputFile);
         const int result = loadSystemFile(system, inputFile);
         if (result != EXIT_SUCCESS) {
             return result;
@@ -302,14 +306,14 @@ int FmiRunner::load()
             }
         }
         if (!used) {
-            LOG_WARNING(fmt::format("flag {} was not recognized ", flag));
+            LOG_WARNING(std::format("flag {} was not recognized ", flag));
         }
     }
 
     return EXIT_SUCCESS;
 }
 
-int FmiRunner::loadSystemFile(readerElement& system, const std::string& inputFile)
+int FmiRunner::loadSystemFile(ReaderElement& system, const std::string& inputFile)
 {
     if (system.isValid()) {
         try {
@@ -327,7 +331,7 @@ int FmiRunner::loadSystemFile(readerElement& system, const std::string& inputFil
             }
         }
         catch (const std::exception& e) {
-            LOG_ERROR(fmt::format("error loading system ", e.what()));
+            LOG_ERROR(std::format("error loading system {}", e.what()));
             return errorTerminate(FILE_PROCESSING_ERROR);
         }
     } else {
@@ -351,7 +355,7 @@ int FmiRunner::run(helics::Time stop)
         stop = stopTime;
     }
     if (stop < stepTime) {
-        LOG_WARNING(fmt::format("stoptime ({}) < steptime ({}), please check values ",
+        LOG_WARNING(std::format("stoptime ({}) < steptime ({}), please check values ",
                                 static_cast<double>(stop),
                                 static_cast<double>(stepTime)));
     }
@@ -425,7 +429,7 @@ int FmiRunner::initialize()
 
     for (std::size_t ii = 0; ii < paramUsed.size(); ++ii) {
         if (paramUsed[ii] == 0) {
-            LOG_WARNING(fmt::format("parameter ({}) is unused ", setParameters[ii]));
+            LOG_WARNING(std::format("parameter ({}) is unused ", setParameters[ii]));
         }
     }
     const int result = makeConnections();
@@ -454,7 +458,7 @@ int FmiRunner::close()
 
 int FmiRunner::errorTerminate(int errorCode)
 {
-    LOG_ERROR(fmt::format("error terminate with code {}", errorCode));
+    LOG_ERROR(std::format("error terminate with code {}", errorCode));
     if (broker) {
         broker->forceTerminate();
         broker.reset();
@@ -511,10 +515,10 @@ int FmiRunner::startBroker()
                     return errorTerminate(BROKER_CONNECT_FAILURE);
                 }
             }
-            LOG_SUMMARY(fmt::format("started autobroker with args \"{}\"", args));
+            LOG_SUMMARY(std::format("started autobroker with args \"{}\"", args));
         }
         catch (const std::exception& e) {
-            LOG_ERROR(fmt::format("error generating broker :{}", e.what()));
+            LOG_ERROR(std::format("error generating broker :{}", e.what()));
             return errorTerminate(BROKER_CONNECT_FAILURE);
         }
     }
@@ -563,7 +567,7 @@ void FmiRunner::runnerLog(int loggingLevel, std::string_view message)
     if (core) {
         crptr->logMessage(helics::gLocalCoreId, logLevel, message);
     } else if (broker) {
-        broker->sendCommand("broker", fmt::format("log {}", message));
+        broker->sendCommand("broker", std::format("log {}", message));
     } else if (logLevel <= HELICS_LOG_LEVEL_WARNING) {
         std::cerr << message << std::endl;
     } else {
@@ -571,7 +575,7 @@ void FmiRunner::runnerLog(int loggingLevel, std::string_view message)
     }
 }
 
-int FmiRunner::loadFile(readerElement& elem)
+int FmiRunner::loadFile(ReaderElement& elem)
 {
     if (stopTime == helics::Time::minVal() && elem.hasAttribute("stop")) {
         stopTime = loadTimeFromString(elem.getAttributeText("stop"), time_units::s);
@@ -606,7 +610,7 @@ int FmiRunner::loadFile(readerElement& elem)
         auto fmilib = std::make_unique<FmiLibrary>();
         auto str = getFilePath(elem.getAttributeText("fmu"));
         if (str.empty()) {
-            LOG_ERROR(fmt::format("unable to locate file {}", elem.getAttributeText("fmu")));
+            LOG_ERROR(std::format("unable to locate file {}", elem.getAttributeText("fmu")));
             return errorTerminate(MISSING_FILE);
         }
         fmilib->loadFMU(str, extractPath);

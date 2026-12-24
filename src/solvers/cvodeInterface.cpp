@@ -16,7 +16,7 @@
 #include "gmlc/utilities/vectorOps.hpp"
 
 #include <cvode/cvode.h>
-#include <cvode/cvode_direct.h>
+#include <cvode/cvode_ls.h>
 
 #ifdef KLU_ENABLE
 #    include <sunlinsol/sunlinsol_klu.h>
@@ -32,9 +32,9 @@
 
 namespace griddyn {
 namespace solvers {
-    int cvodeFunc(realtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
+    int cvodeFunc(sunrealtype time, N_Vector state, N_Vector dstate_dt, void* user_data);
 
-    int cvodeJac(realtype time,
+    int cvodeJac(sunrealtype time,
                  N_Vector state,
                  N_Vector dstate_dt,
                  SUNMatrix J,
@@ -43,7 +43,7 @@ namespace solvers {
                  N_Vector tmp2,
                  N_Vector tmp3);
 
-    int cvodeRootFunc(realtype time, N_Vector state, realtype* gout, void* user_data);
+    int cvodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data);
 
     cvodeInterface::cvodeInterface(const std::string& objName): sundialsInterface(objName)
     {
@@ -182,7 +182,7 @@ namespace solvers {
         long nni = 0;
         int klast, kcur;
         long nst, nre, netf, ncfn, nge;
-        realtype tolsfac, hlast, hcur;
+        sunrealtype tolsfac, hlast, hcur;
 
         int retval = CVodeGetNumRhsEvals(solverMem, &nre);
         check_flag(&retval, "CVodeGetNumRhsEvals", 1);
@@ -235,8 +235,8 @@ namespace solvers {
     {
         N_Vector eweight = NVECTOR_NEW(use_omp, svsize, ctx);
         N_Vector ele = NVECTOR_NEW(use_omp, svsize, ctx);
-        realtype* eldata = NVECTOR_DATA(use_omp, ele);
-        realtype* ewdata = NVECTOR_DATA(use_omp, eweight);
+        sunrealtype* eldata = NVECTOR_DATA(use_omp, ele);
+        sunrealtype* ewdata = NVECTOR_DATA(use_omp, eweight);
         int retval = CVodeGetErrWeights(solverMem, eweight);
         check_flag(&retval, "CVodeGetErrWeights", 1);
         retval = CVodeGetEstLocalErrors(solverMem, ele);
@@ -318,18 +318,18 @@ namespace solvers {
 
 #ifdef KLU_ENABLE
         if (flags[dense_flag]) {
-            J = SUNDenseMatrix(svsize, svsize);
+            J = SUNDenseMatrix(svsize, svsize, ctx);
             check_flag(J, "SUNDenseMatrix", 0);
             /* Create KLU solver object */
-            LS = SUNDenseLinearSolver(state, J);
+            LS = SUNLinSol_Dense(state, J, ctx);
             check_flag(LS, "SUNDenseLinearSolver", 0);
         } else {
             /* Create sparse SUNMatrix */
-            J = SUNSparseMatrix(svsize, svsize, jsize, CSR_MAT);
+            J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
             check_flag(J, "SUNSparseMatrix", 0);
 
             /* Create KLU solver object */
-            LS = SUNKLU(state, J);
+            LS = SUNLinSol_KLU(state, J, ctx);
             check_flag(LS, "SUNKLU", 0);
         }
 #else
@@ -349,9 +349,6 @@ namespace solvers {
 
         retval = CVodeSetMaxNonlinIters(solverMem, 20);
         check_flag(&retval, "CVodeSetMaxNonlinIters", 1);
-
-        retval = CVodeSetErrHandlerFn(solverMem, sundialsErrorHandlerFunc, this);
-        check_flag(&retval, "CVodeSetErrHandlerFn", 1);
 
         if (maxStep > 0.0) {
             retval = CVodeSetMaxStep(solverMem, maxStep);
@@ -440,7 +437,7 @@ namespace solvers {
     }
 
     // CVode C Functions
-    int cvodeFunc(realtype time, N_Vector state, N_Vector dstate_dt, void* user_data)
+    int cvodeFunc(sunrealtype time, N_Vector state, N_Vector dstate_dt, void* user_data)
     {
         auto sd = reinterpret_cast<cvodeInterface*>(user_data);
         sd->funcCallCount++;
@@ -473,7 +470,7 @@ namespace solvers {
         return ret;
     }
 
-    int cvodeRootFunc(realtype time, N_Vector state, realtype* gout, void* user_data)
+    int cvodeRootFunc(sunrealtype time, N_Vector state, sunrealtype* gout, void* user_data)
     {
         auto sd = reinterpret_cast<cvodeInterface*>(user_data);
         sd->sobj->rootFindingFunction(
@@ -482,7 +479,7 @@ namespace solvers {
         return FUNCTION_EXECUTION_SUCCESS;
     }
 
-    int cvodeJac(realtype time,
+    int cvodeJac(sunrealtype time,
                  N_Vector state,
                  N_Vector dstate_dt,
                  SUNMatrix J,

@@ -15,6 +15,8 @@
 #include <Minizip/miniunz.h>
 #include <Minizip/minizip.h>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 namespace utilities {
 static constexpr const char* zipname = "minizip";

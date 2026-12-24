@@ -1,0 +1,53 @@
+name: Compiler Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compiler-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.container }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC 14
+            container: helics/buildenv:gcc14-builder
+            standard: 23
+          - name: GCC 15
+            container: helics/buildenv:gcc15-builder
+            standard: 23
+          - name: Clang 20
+            container: helics/buildenv:clang20-builder
+            standard: 23
+          - name: Clang 22 C++26
+            container: helics/buildenv:clang22-builder
+            standard: 26
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Configure
+        shell: bash
+        run: |
+          unset VCPKG_ROOT
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }} -DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON -DHELICS_DISABLE_WEBSERVER=ON
+      - name: Build
+        run: cmake --build build --parallel 4
+      - name: Run continuous tests
+        run: ctest --test-dir build --output-on-failure --no-tests=error --timeout 480 -L Continuous

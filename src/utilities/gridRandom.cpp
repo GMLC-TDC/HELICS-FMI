@@ -18,6 +18,10 @@
 #include <algorithm>
 #include <ctime>
 #include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace utilities {
 std::mt19937 gridRandom::s_gen;
@@ -226,7 +230,7 @@ static const std::map<std::string, gridRandom::dist_type_t> distmap{
 
 gridRandom::dist_type_t getDist(const std::string& dist_name)
 {
-    return mapFind(distmap, dist_name, gridRandom::dist_type_t::constant);
+    return gmlc::utilities::mapFind(distmap, dist_name, gridRandom::dist_type_t::constant);
 }
 
 }  // namespace utilities

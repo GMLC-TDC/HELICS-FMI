@@ -11,8 +11,10 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "gtest/gtest.h"
 #include <filesystem>
-#include <fmt/format.h>
+#include <format>
 #include <future>
+#include <iostream>
+#include <string>
 #include <thread>
 
 static const std::string fmuName = "Feedthrough";
@@ -184,7 +186,7 @@ TEST_P(ConnectionFileTests, connections)
     static int index{0};
     std::string cfile = std::string(TEST_DIR) + "/" + GetParam();
     FmiRunner runner;
-    runner.parse(fmt::format(
+    runner.parse(std::format(
         "--autobroker --coretype=zmq --step=0.1s --stoptime=1.0s --name=fthru  --connections {} --brokerargs=\"-f2 --name=ftfbroker{}\" {}",
         cfile,
         index,
@@ -197,7 +199,7 @@ TEST_P(ConnectionFileTests, connections)
     auto result = runner.runAsync();
 
     helics::FederateInfo fedInfo(helics::CoreType::ZMQ);
-    fedInfo.broker = fmt::format("ftfbroker{}", index);
+    fedInfo.broker = std::format("ftfbroker{}", index);
     fedInfo.forceNewCore = true;
     ++index;
     helics::ValueFederate vFed("fed1", fedInfo);
@@ -265,7 +267,7 @@ TEST(feedthrough, connnectionInFmuFile)
     static const std::string testFile = std::string(TEST_DIR) + "ft_connections.json";
     // helics::cleanupHelicsLibrary();
     FmiRunner runner;
-    runner.parse(fmt::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
+    runner.parse(std::format("--fmupath={} {}", FMI_REFERENCE_DIR, testFile));
 
     int ret = runner.load();
     ASSERT_EQ(ret, 0);

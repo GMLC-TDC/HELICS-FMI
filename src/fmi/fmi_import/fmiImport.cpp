@@ -16,9 +16,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <boost/dll/import.hpp>
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
+#include <cstdio>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
+#include <string>
+#include <utility>
 
 using path = std::filesystem::path;
 
@@ -76,8 +80,7 @@ fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_librar
 }
 
 fmiModelExchangeFunctions::fmiModelExchangeFunctions(
-    std::shared_ptr<boost::dll::shared_library> slib):
-    lib(std::move(slib))
+    std::shared_ptr<boost::dll::shared_library> slib): lib(std::move(slib))
 {
     fmi2EnterEventMode = lib->get<fmi2EnterEventModeTYPE>("fmi2EnterEventMode");
     fmi2NewDiscreteStates = lib->get<fmi2NewDiscreteStatesTYPE>("fmi2NewDiscreteStates");
@@ -404,7 +407,7 @@ path FmiLibrary::findSoPath(fmu_type type)
         sopathDebug = sopath / (identifier + "d.dll");
         sopath /= identifier + ".dll";
 #else
-#    ifdef MACOS
+#    ifdef __APPLE__
         sopath /= "darwin64";
         sopathDebug = sopath / (identifier + "d.dylib");
         sopath /= identifier + ".dylib";
@@ -421,7 +424,7 @@ path FmiLibrary::findSoPath(fmu_type type)
         sopathDebug = sopath / (identifier + "d.dll");
         sopath /= identifier + ".dll";
 #else
-#    ifdef MACOS
+#    ifdef __APPLE__
         sopath /= "darwin32";
         sopathDebug = sopath / (identifier + "d.dylib");
         sopath /= identifier + ".dylib";

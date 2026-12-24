@@ -1,38 +1,40 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2014-2018, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #include "jsonElement.h"
 
-static const std::string nullStr;
+#include <string>
+#include <utility>
 
-jsonElement::jsonElement(Json::Value vElement, std::string newName):
-    name(std::move(newName)), element(std::move(vElement))
+static const char nullStr[] = "";
+
+static bool isJsonNodeEmpty(const JsonElement::JsonValue& value)
 {
-    elementIndex = 0;
+    return value.is_null() || ((value.is_object() || value.is_array()) && value.empty());
+}
 
-    if (element.isArray()) {
-        arraytype = true;
-        arrayIndex = 0;
-        while ((arrayIndex < element.size()) && (element[arrayIndex].empty())) {
-            ++arrayIndex;
+JsonElement::JsonElement(JsonValue vElement, std::string newName):
+    mName(std::move(newName)), mElement(std::move(vElement))
+{
+    mElementIndex = 0;
+
+    if (mElement.is_array()) {
+        mArrayType = true;
+        mArrayIndex = 0;
+        while ((mArrayIndex < mElement.size()) && (isJsonNodeEmpty(mElement[mArrayIndex]))) {
+            ++mArrayIndex;
         }
     }
 }
 
-void jsonElement::clear()
+void JsonElement::clear()
 {
-    element = Json::nullValue;
-    elementIndex = 0;
-    arrayIndex = 0;
-    arraytype = false;
-    name = nullStr;
+    mElement = nullptr;
+    mElementIndex = 0;
+    mArrayIndex = 0;
+    mArrayType = false;
+    mName = nullStr;
 }

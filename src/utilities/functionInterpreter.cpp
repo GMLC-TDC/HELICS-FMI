@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <string>
 #include <utility>
+#include <vector>
 
 static constexpr double local_pi = 3.141592653589793;
 static const double local_nan = std::nan("0");
@@ -30,6 +32,7 @@ static const double log2val = log(2.0);
 static const double log10val = log(10.0);
 
 using gmlc::utilities::convertToLowerCase;
+using gmlc::utilities::mapFind;
 using utilities::gridRandom;
 
 static const std::map<std::string, std::function<double()>> FuncList0{
