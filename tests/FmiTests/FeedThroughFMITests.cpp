@@ -45,10 +45,10 @@ TEST(feedthrough, loadXML)
     EXPECT_TRUE(info->checkFlag(coSimulationCapable));
 
     EXPECT_EQ(info->getString("modelName"), fmuName);
-    EXPECT_EQ(info->getCounts(fmiVariableType::input), 5);
-    EXPECT_EQ(info->getCounts(fmiVariableType::output), 5);
-    EXPECT_EQ(info->getCounts(fmiVariableType::parameter), 3);
-    EXPECT_EQ(info->getCounts(fmiVariableType::any), 14);
+    EXPECT_EQ(info->getCounts(fmiVariableType::input), 6);
+    EXPECT_EQ(info->getCounts(fmiVariableType::output), 6);
+    EXPECT_EQ(info->getCounts(fmiVariableType::parameter), 2);
+    EXPECT_EQ(info->getCounts(fmiVariableType::any), 15);
     EXPECT_EQ(info->getCounts(fmiVariableType::state), 0);
     EXPECT_EQ(info->getCounts(fmiVariableType::local), 0);
     EXPECT_EQ(info->getCounts(fmiVariableType::units), 0);
@@ -153,9 +153,14 @@ TEST(feedthrough, variableTypes)
                               fmi_variable_type::boolean));
 
     EXPECT_TRUE(variableCheck(info,
-                              "String_parameter",
-                              fmi_causality::parameter,
-                              fmi_variability::fixed,
+                              "String_input",
+                              fmi_causality::input,
+                              fmi_variability::discrete,
+                              fmi_variable_type::string));
+    EXPECT_TRUE(variableCheck(info,
+                              "String_output",
+                              fmi_causality::output,
+                              fmi_variability::discrete,
                               fmi_variable_type::string));
 
     EXPECT_TRUE(variableCheck(info,
@@ -201,16 +206,18 @@ TEST(feedthrough, variableNames)
                                                   "Float64_discrete_input",
                                                   "Int32_input",
                                                   "Boolean_input",
+                                                  "String_input",
                                                   "Enumeration_input"};
     const std::vector<std::string> expectedOutputs{"Float64_continuous_output",
                                                    "Float64_discrete_output",
                                                    "Int32_output",
                                                    "Boolean_output",
+                                                   "String_output",
                                                    "Enumeration_output"};
     EXPECT_EQ(info->getVariableNames("input"), expectedInputs);
     EXPECT_EQ(info->getVariableNames("output"), expectedOutputs);
     EXPECT_TRUE(info->getVariableNames("state").empty());
-    EXPECT_EQ(info->getVariableNames("any").size(), 14U);
+    EXPECT_EQ(info->getVariableNames("any").size(), 15U);
 
     auto object = fmi.createCoSimulationObject("names");
     ASSERT_TRUE(object);

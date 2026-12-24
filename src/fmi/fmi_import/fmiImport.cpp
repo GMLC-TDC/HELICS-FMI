@@ -142,6 +142,7 @@ FmiLibrary::FmiLibrary(const std::string& fmuPath, const std::string& extractPat
 
 FmiLibrary::~FmiLibrary()
 {
+    close();
     if (deleteDirectory && extracted) {
         try {
             std::filesystem::remove_all(extractDirectory);
@@ -157,6 +158,10 @@ void FmiLibrary::close()
 {
     soMeLoaded = false;
     soCoSimLoaded = false;
+    ModelExchangeFunctions.reset();
+    CoSimFunctions.reset();
+    commonFunctions.reset();
+    baseFunctions = fmiBaseFunctions{};
     lib = nullptr;
 }
 
@@ -289,7 +294,7 @@ int FmiLibrary::extract()
 std::unique_ptr<fmi2ModelExchangeObject>
     FmiLibrary::createModelExchangeObject(const std::string& name)
 {
-    if (!isSoLoaded()) {
+    if (!isSoLoaded(fmu_type::modelExchange)) {
         loadSharedLibrary(fmu_type::modelExchange);
     }
     if (soMeLoaded) {
@@ -304,6 +309,9 @@ std::unique_ptr<fmi2ModelExchangeObject>
                                           reinterpret_cast<fmi2CallbackFunctions*>(callbacks.get()),
                                           fmi2False,
                                           fmi2False);
+        if (comp == nullptr) {
+            return nullptr;
+        }
         auto meobj = std::make_unique<fmi2ModelExchangeObject>(
             name, comp, information, commonFunctions, ModelExchangeFunctions);
         meobj->setLogger(logger);
@@ -316,7 +324,7 @@ std::unique_ptr<fmi2ModelExchangeObject>
 
 std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std::string& name)
 {
-    if (!isSoLoaded()) {
+    if (!isSoLoaded(fmu_type::cosimulation)) {
         loadSharedLibrary(fmu_type::cosimulation);
     }
     if (soCoSimLoaded) {
@@ -331,6 +339,9 @@ std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std:
                                           reinterpret_cast<fmi2CallbackFunctions*>(callbacks.get()),
                                           fmi2False,
                                           fmi2False);
+        if (comp == nullptr) {
+            return nullptr;
+        }
         auto csobj = std::make_unique<fmi2CoSimObject>(
             name, comp, information, commonFunctions, CoSimFunctions);
         csobj->setLogger(logger);
@@ -342,7 +353,7 @@ std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std:
 
 void FmiLibrary::loadSharedLibrary(fmu_type type)
 {
-    if (isSoLoaded()) {
+    if (isSoLoaded(type)) {
         return;
     }
     auto sopath = findSoPath(type);

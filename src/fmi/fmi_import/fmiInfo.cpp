@@ -33,6 +33,8 @@ int FmiInfo::loadFile(const std::string& fileName)
     if (!reader->isValid()) {
         return (-1);
     }
+    // Loading a second description must not retain variables or capabilities from the first.
+    *this = FmiInfo{};
     headerInfo["xmlfile"] = fileName;
     headerInfo["xmlfilename"] = fileName;
 
@@ -184,7 +186,7 @@ FmiVariableSet FmiInfo::getReferenceSet(const std::vector<std::string>& variable
     FmiVariableSet vset;
     for (const auto& vname : variableList) {
         const auto& vref = getVariableInfo(vname);
-        if (vref.valueRef > 0) {
+        if (vref.index >= 0) {
             vset.push(vref.valueRef);
         }
     }
@@ -194,7 +196,7 @@ FmiVariableSet FmiInfo::getReferenceSet(const std::vector<std::string>& variable
 FmiVariableSet FmiInfo::getVariableSet(const std::string& variable) const
 {
     const auto& vref = getVariableInfo(variable);
-    if (vref.valueRef > 0) {
+    if (vref.index >= 0) {
         return {vref.valueRef};
     }
     return emptyVset;
@@ -301,6 +303,9 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
     auto versionFind = headerInfo.find("fmiversion");
     if (versionFind != headerInfo.end()) {
         fmiVersion = std::stod(versionFind->second);
+    }
+    if (reader->hasAttribute("numberOfEventIndicators")) {
+        eventIndicators = static_cast<int>(reader->getAttribute("numberOfEventIndicators").getInt());
     }
     if (reader->hasElement("ModelExchange")) {
         capabilities.set(modelExchangeCapable, true);
@@ -782,7 +787,8 @@ void FmiInfo::loadStructure(std::shared_ptr<ReaderElement>& reader)
     if (reader->isValid()) {
         loadDependencies(reader, deriv, derivDep);
         for (auto& der : deriv) {
-            states.push_back(variables[der].derivativeIndex);
+            // FMI 2 XML indices are one-based, while our variable indices are zero-based.
+            states.push_back(variables[der].derivativeIndex - 1);
         }
     }
 

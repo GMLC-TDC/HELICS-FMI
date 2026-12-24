@@ -134,11 +134,11 @@ void fmi2Object::setMode(FmuMode mode)
 
 void fmi2Object::reset()
 {
-    currentMode = FmuMode::INSTANTIATED;
     auto ret = commonFunctions->fmi2Reset(comp);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
+    currentMode = FmuMode::INSTANTIATED;
 }
 
 void fmi2Object::get(const FmiVariableSet& vrset, fmi2Real value[]) const
@@ -168,7 +168,7 @@ void fmi2Object::get(const FmiVariableSet& vrset, fmi2String value[]) const
 void fmi2Object::set(const FmiVariableSet& vrset, fmi2Integer value[])
 {
     auto ret =
-        commonFunctions->fmi2GetInteger(comp, vrset.getValueRef(), vrset.getVRcount(), value);
+        commonFunctions->fmi2SetInteger(comp, vrset.getValueRef(), vrset.getVRcount(), value);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
@@ -253,7 +253,7 @@ void fmi2Object::setFMUState(fmi2FMUstate FMUstate)
 
 size_t fmi2Object::serializedStateSize(fmi2FMUstate FMUstate)
 {
-    size_t size;
+    size_t size{};
     auto ret = commonFunctions->fmi2SerializedFMUstateSize(comp, FMUstate, &size);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -292,14 +292,15 @@ void fmi2Object::getDirectionalDerivative(const fmi2ValueReference vUnknown_ref[
 
 fmi2Real fmi2Object::getPartialDerivative(int index_x, int index_y, double deltax)
 {
-    double deltay;
-    commonFunctions->fmi2GetDirectionalDerivative(comp,
+    double deltay{};
+    auto ret = commonFunctions->fmi2GetDirectionalDerivative(comp,
                                                   &(info->getVariableInfo(index_x).valueRef),
                                                   1,
                                                   &(info->getVariableInfo(index_y).valueRef),
                                                   1,
                                                   &deltax,
                                                   &deltay);
+    handleNonOKReturnValues(ret);
     return deltay;
 }
 
