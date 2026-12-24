@@ -18,7 +18,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <fstream>
 #include <iostream>
 #include <memory>
-#include <print>
 #include <string>
 #include <utility>
 #include <vector>
@@ -40,7 +39,7 @@ try: fed(name, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {
-    std::println(std::cerr, "error in constructor of federate:{}", e.what());
+    std::cerr << "error in constructor of federate:" << e.what() << '\n';
     throw;
 }
 
@@ -61,7 +60,7 @@ try: fed(name, core, fedInfo), cs(std::move(obj)) {
     loadFromFile(configFile);
 }
 catch (const std::exception& e) {
-    std::println(std::cerr, "error in constructor of federate2:{}", e.what());
+    std::cerr << "error in constructor of federate2:" << e.what() << '\n';
     throw;
 }
 

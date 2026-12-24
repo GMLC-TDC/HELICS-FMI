@@ -26,7 +26,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <format>
 #include <iostream>
 #include <memory>
-#include <print>
 #include <string>
 #include <thread>
 #include <utility>
@@ -570,9 +569,9 @@ void FmiRunner::runnerLog(int loggingLevel, std::string_view message)
     } else if (broker) {
         broker->sendCommand("broker", std::format("log {}", message));
     } else if (logLevel <= HELICS_LOG_LEVEL_WARNING) {
-        std::println(std::cerr, "{}", message);
+        std::cerr << message << '\n';
     } else {
-        std::println(std::cout, "{}", message);
+        std::cout << message << '\n';
     }
 }
 

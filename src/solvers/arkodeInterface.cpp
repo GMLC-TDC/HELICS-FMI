@@ -24,10 +24,10 @@
 
 #include <cassert>
 #include <format>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <memory>
-#include <print>
 #include <string>
 #include <sunlinsol/sunlinsol_dense.h>
 #include <vector>
@@ -302,7 +302,7 @@ namespace solvers {
         if (sobj != nullptr) {
             // sobj->log (sobj, logLevel, logstr);
         } else {
-            std::print("\n{}", logstr);
+            std::cout << '\n' << logstr;
         }
     }
 
@@ -326,7 +326,7 @@ namespace solvers {
         if (sobj != nullptr) {
             //   sobj->log (sobj, logLevel, logstr);
         } else {
-            std::print("\n{}", logstr);
+            std::cout << '\n' << logstr;
         }
         NVECTOR_DESTROY(use_omp, eweight);
         NVECTOR_DESTROY(use_omp, ele);

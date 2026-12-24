@@ -10,10 +10,9 @@
 #include "tomlElement.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <fstream>
+#include <iostream>
 #include <memory>
-#include <print>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -133,7 +132,7 @@ bool TomlReaderElement::loadFile(const std::string& fileName)
             return true;
         }
         catch (const toml::parse_error& error) {
-            std::println(stderr, "file read error in {}::{}", fileName, formatError(error));
+            std::cerr << "file read error in " << fileName << "::" << formatError(error) << '\n';
         }
         mDoc = nullptr;
         mParents.clear();
@@ -143,7 +142,7 @@ bool TomlReaderElement::loadFile(const std::string& fileName)
         return false;
     }
 
-    std::println(stderr, "unable to open file {}", fileName);
+    std::cerr << "unable to open file " << fileName << '\n';
     mDoc = nullptr;
     mParents.clear();
     if (mCurrent) {
@@ -162,7 +161,7 @@ bool TomlReaderElement::parse(const std::string& inputString)
         return true;
     }
     catch (const toml::parse_error& error) {
-        std::println(stderr, "Read error in stream:: {}", formatError(error));
+        std::cerr << "Read error in stream:: " << formatError(error) << '\n';
     }
     mDoc = nullptr;
     mParents.clear();

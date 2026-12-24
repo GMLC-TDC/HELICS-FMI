@@ -21,7 +21,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <iostream>
 #include <map>
 #include <memory>
-#include <print>
 #include <string>
 #include <utility>
 
@@ -461,7 +460,7 @@ void FmiLogger::logMessage(std::string_view category, std::string_view message) 
     if (loggerCallback) {
         loggerCallback(category, message);
     } else {
-        std::println(std::cout, "{}", message);
+        std::cout << message << '\n';
         std::cout.flush();
     }
 }
@@ -501,7 +500,7 @@ void loggerFunc(fmi2ComponentEnvironment compEnv,
     if (logger != nullptr && logger->check()) {
         logger->logMessage(category, logMessage);
     } else {
-        std::println(std::cout, "{}", logMessage);
+        std::cout << logMessage << '\n';
         std::cout.flush();
     }
 }

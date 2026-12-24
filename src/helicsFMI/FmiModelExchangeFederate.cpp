@@ -13,7 +13,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include <iostream>
 #include <memory>
-#include <print>
 #include <string>
 #include <utility>
 
@@ -40,7 +39,7 @@ try: fed(name, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {
-    std::println(std::cout, "error in constructor of federate:{}", e.what());
+    std::cout << "error in constructor of federate:" << e.what() << '\n';
     std::cout.flush();
     throw;
 }
@@ -68,7 +67,7 @@ try: fed(name, core, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {
-    std::println(std::cout, "error in constructor of federate:{}", e.what());
+    std::cout << "error in constructor of federate:" << e.what() << '\n';
     std::cout.flush();
     throw;
 }
