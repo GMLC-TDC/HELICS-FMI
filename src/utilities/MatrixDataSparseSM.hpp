@@ -8,6 +8,7 @@
 
 #include "MatrixData.hpp"
 #include "MatrixDataOrdering.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cassert>

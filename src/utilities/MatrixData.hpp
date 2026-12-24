@@ -7,6 +7,7 @@
 #pragma once
 
 #include "indexTypes.hpp"
+
 #include <iterator>
 #include <utility>
 

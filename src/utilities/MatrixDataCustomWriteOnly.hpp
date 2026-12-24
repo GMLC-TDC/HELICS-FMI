@@ -7,6 +7,7 @@
 #pragma once
 
 #include "utilities/MatrixData.hpp"
+
 #include <cassert>
 #include <functional>
 #include <utility>

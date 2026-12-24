@@ -7,6 +7,7 @@
 #pragma once
 
 #include "MatrixDataContainer.hpp"
+
 #include <algorithm>
 #include <vector>
 

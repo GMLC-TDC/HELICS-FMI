@@ -7,6 +7,7 @@
 #pragma once
 
 #include "MatrixDataSparse.hpp"
+
 #include <algorithm>
 #include <vector>
 

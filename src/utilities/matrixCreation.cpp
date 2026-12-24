@@ -7,6 +7,7 @@
 #include "matrixCreation.h"
 
 #include "MatrixDataSparseSM.hpp"
+
 #include <memory>
 
 std::unique_ptr<MatrixData<double>> makeSparseMatrix(count_t size, count_t maxElements)

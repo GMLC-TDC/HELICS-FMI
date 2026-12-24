@@ -7,6 +7,7 @@
 #pragma once
 
 #include "utilities/MatrixData.hpp"
+
 #include <array>
 
 /** @brief class implementing a dense matrix geared for Jacobian entries

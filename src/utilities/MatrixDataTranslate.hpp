@@ -7,6 +7,7 @@
 #pragma once
 
 #include "MatrixDataContainer.hpp"
+
 #include <array>
 
 /** @brief class implementation translation for another MatrixData object

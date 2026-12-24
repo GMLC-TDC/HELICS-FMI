@@ -5,6 +5,7 @@
  */
 
 #include "SundialsMatrixData.h"
+
 #include <algorithm>
 #include <cstring>
 

@@ -7,6 +7,7 @@
 #include "MatrixDataSparse.hpp"
 
 #include "MatrixDataSparse_impl.hpp"
+
 #include <complex>
 #include <vector>
 
