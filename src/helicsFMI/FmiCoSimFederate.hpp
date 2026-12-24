@@ -9,7 +9,9 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
-#include "helics/ValueFederates.hpp"
+#include "helics/application_api/Inputs.hpp"
+#include "helics/application_api/Publications.hpp"
+#include "helics/application_api/ValueFederate.hpp"
 
 #include <memory>
 #include <string>

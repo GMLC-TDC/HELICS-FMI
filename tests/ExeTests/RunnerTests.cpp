@@ -5,18 +5,14 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
-#include "helics-fmi/helics-fmi-config.h"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
 
-#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <format>
-#include <future>
 #include <string>
-#include <thread>
 
 // using ::testing::HasSubstr;
 

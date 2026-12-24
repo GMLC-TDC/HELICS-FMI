@@ -5,7 +5,8 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
-#pragma once
+#ifndef HELICS_FMI_RUNNER_HPP
+#define HELICS_FMI_RUNNER_HPP
 
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/timeOperations.hpp"
@@ -107,3 +108,5 @@ class FmiRunner {
 };
 
 }  // namespace helicsfmi
+
+#endif  // HELICS_FMI_RUNNER_HPP

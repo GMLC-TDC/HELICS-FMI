@@ -4,15 +4,14 @@ Battelle Memorial Institute; Lawrence Livermore National Security, LLC; Alliance
 for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
-#include "FmiCoSimFederate.hpp"
 #include "helics/application_api/helicsTypes.hpp"
+#include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
 
 #include "gtest/gtest.h"
-#include <filesystem>
+#include <chrono>
 #include <format>
-#include <future>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -149,7 +148,7 @@ TEST(feedthrough, CmdLineConnections)
     }
     catch (...) {
         std::cout << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        ADD_FAILURE() << "Got error in publish";
     }
 
     vFed.enterExecutingMode();
@@ -179,7 +178,9 @@ static constexpr const char* connectionFiles[] = {"example_connections1.json",
                                                   "example_connections2.json",
                                                   "example_connections2.toml"};
 
+namespace {
 class ConnectionFileTests: public ::testing::TestWithParam<const char*> {};
+}  // namespace
 
 TEST_P(ConnectionFileTests, connections)
 {
@@ -235,7 +236,7 @@ TEST_P(ConnectionFileTests, connections)
     }
     catch (...) {
         std::cout << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::EXECUTING);
@@ -318,7 +319,7 @@ TEST(feedthrough, connnectionInFmuFile)
     catch (...) {
         auto res2 = vFed.query("broker", "status");
         std::cout << res << "\n--------------\n" << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::EXECUTING);
