@@ -34,9 +34,9 @@ namespace solvers {
         explicit basicOdeSolver(const std::string& objName = "basicOde");
         /** alternate constructor to feed to SolverInterface
         @param[in] sobj  the solvableObject to link to
-        @param[in] sMode the solverMode to solve with
+        @param[in] sMode the SolverMode to solve with
         */
-        basicOdeSolver(SolvableObject* sobj, const solverMode& sMode);
+        basicOdeSolver(SolvableObject* sobj, const SolverMode& sMode);
 
         virtual std::unique_ptr<SolverInterface> clone(bool fullCopy = false) const override;
 

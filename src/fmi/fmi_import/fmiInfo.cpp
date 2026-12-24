@@ -13,6 +13,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -229,21 +230,18 @@ FmiVariableSet FmiInfo::getInputReference() const
 
 std::vector<std::string> FmiInfo::getVariableNames(const std::string& type) const
 {
-    std::vector<std::string> vnames;
     if (type == "state") {
-        for (const auto& varIndex : states) {
-            vnames.push_back(variables[varIndex].name);
-        }
-    } else {
-        auto caus = fmi_causality::_from_string(type.c_str());
-        for (const auto& var : variables) {
-            if ((caus._value == fmi_causality::any) || (var.causality == caus)) {
-                vnames.push_back(var.name);
-            }
-        }
+        return states | std::views::transform([this](int index) -> const std::string& {
+                   return variables[index].name;
+               }) |
+            std::ranges::to<std::vector<std::string>>();
     }
-
-    return vnames;
+    const auto caus = fmi_causality::_from_string(type.c_str());
+    return variables | std::views::filter([caus](const auto& var) {
+               return caus._value == fmi_causality::any || var.causality == caus;
+           }) |
+        std::views::transform(&VariableInformation::name) |
+        std::ranges::to<std::vector<std::string>>();
 }
 
 static const std::vector<int> emptyVec;
@@ -741,7 +739,7 @@ static const std::string depKindString("dependenciesKind");
 
 static void loadDependencies(std::shared_ptr<ReaderElement>& reader,
                              std::vector<int>& store,
-                             matrixData<int>& depData)
+                             MatrixData<int>& depData)
 {
     reader->moveToFirstChild(unknownString);
     while (reader->isValid()) {

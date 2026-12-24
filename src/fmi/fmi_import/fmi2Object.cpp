@@ -9,6 +9,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include <cstdlib>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -444,31 +445,24 @@ const FmiVariable& fmi2Object::getOutput(int index) const
 
 std::vector<std::string> fmi2Object::getOutputNames() const
 {
-    std::vector<std::string> oVec;
     if (activeOutputs.empty()) {
-        oVec = info->getVariableNames("output");
-    } else {
-        oVec.reserve(activeOutputs.size());
-        for (const auto& output : activeOutputs) {
-            oVec.push_back(info->getVariableInfo(output.index).name);
-        }
+        return info->getVariableNames("output");
     }
-
-    return oVec;
+    return activeOutputs | std::views::transform([this](const auto& output) -> const std::string& {
+               return info->getVariableInfo(output.index).name;
+           }) |
+        std::ranges::to<std::vector<std::string>>();
 }
 
 std::vector<std::string> fmi2Object::getInputNames() const
 {
-    std::vector<std::string> oVec;
     if (activeInputs.empty()) {
-        oVec = info->getVariableNames("input");
-    } else {
-        oVec.reserve(activeInputs.size());
-        for (const auto& input : activeInputs) {
-            oVec.push_back(info->getVariableInfo(input.index).name);
-        }
+        return info->getVariableNames("input");
     }
-    return oVec;
+    return activeInputs | std::views::transform([this](const auto& input) -> const std::string& {
+               return info->getVariableInfo(input.index).name;
+           }) |
+        std::ranges::to<std::vector<std::string>>();
 }
 
 bool fmi2Object::isParameter(const std::string& param, fmi_variable_type type)

@@ -14,7 +14,7 @@
 
 set(helics_fmi_test_sources
     helicsFmiTests.cpp BouncingBallHelicsTests.cpp FeedthroughHelicsTests.cpp
-    ResourceHelicsTests.cpp helicsFmiFailureTests.cpp
+    ResourceHelicsTests.cpp helicsFmiFailureTests.cpp matrixDataTests.cpp solverInterfaceTests.cpp
 )
 if(WIN32)
     set(platform_fmi_tests WindowsTest1.cpp)

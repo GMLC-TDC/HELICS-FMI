@@ -12,11 +12,12 @@
 
 #pragma once
 
+#include "utilities/indexTypes.hpp"
+
 #include <stdexcept>
 
-using solver_index_type = int32_t;
+using solver_index_type = index_t;
 #define FUNCTION_EXECUTION_SUCCESS 0
 
 using invalidParameterValue = std::invalid_argument;
 using unrecognizedParameter = std::invalid_argument;
-constexpr solver_index_type invalidLocation = -245;

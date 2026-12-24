@@ -7,7 +7,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmiInfo.h"
 
-#include <algorithm>
+#include <vector>
 
 FmiVariableSet::FmiVariableSet() = default;
 
@@ -58,6 +58,5 @@ void FmiVariableSet::clear()
 
 void FmiVariableSet::remove(fmi2ValueReference rmvr)
 {
-    auto removeIndex = std::remove(vrset.begin(), vrset.end(), rmvr);
-    vrset.erase(removeIndex, vrset.end());
+    std::erase(vrset, rmvr);
 }

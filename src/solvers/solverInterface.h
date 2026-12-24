@@ -13,7 +13,7 @@
 #pragma once
 
 #include "SolvableObject.hpp"
-#include "solverMode.hpp"
+#include "SolverMode.hpp"
 #include "solver_definitions.hpp"
 #include "utilities/helperObject.h"
 
@@ -73,7 +73,7 @@ enum solver_flags : int {
     constantJacobian_flag = 1,  //!< if the solver should just keep a constant Jacobian
     useMask_flag = 2,  //!< if the solver should use a mask to filter out specific states
     parallel_flag = 3,  //!< if the solver should use a parallel version
-    locked_flag = 4,  //!< if the solverMode is locked from further updates
+    locked_flag = 4,  //!< if the SolverMode is locked from further updates
     use_omp_flag = 5,  //!< flag indicating whether to use omp data constructs
     allocated_flag = 6,  //!< if the solver has been allocated
     initialized_flag = 7,  //!< flag indicating if these vectors have been initialized
@@ -140,7 +140,7 @@ class SolverInterface: public HelperObject {
     solver_index_type rootCallCount = 0;
     solver_index_type max_iterations =
         10000;  //!< the maximum number of iterations in the solver loop
-    solverMode mode;  //!< to the solverMode
+    SolverMode mode;  //!< to the SolverMode
     double tolerance = 1e-8;  //!< the default solver tolerance
     double solveTime = -1e39;  //!< storage for the time the solver is called
     std::string jacFile;  //!< the file to write the Jacobian to
@@ -158,9 +158,9 @@ class SolverInterface: public HelperObject {
 
     /** @brief alternate constructor
     @param[in] sobj  SolvableObject to link with
-    @param[in] sMode the solverMode associated with the solver
+    @param[in] sMode the SolverMode associated with the solver
     */
-    SolverInterface(SolvableObject* sobj, const solverMode& sMode);
+    SolverInterface(SolvableObject* sobj, const SolverMode& sMode);
 
     /** @brief make a copy of the solver interface
     @param[in] fullCopy set to true to initialize and copy over all data to the new object
@@ -306,7 +306,7 @@ class SolverInterface: public HelperObject {
     */
     solver_index_type nonZeros() const { return nnz; }
 
-    const solverMode& getSolverMode() const { return mode; }
+    const SolverMode& getSolverMode() const { return mode; }
 
     void lock() { flags.set(locked_flag); }
 
@@ -317,18 +317,18 @@ class SolverInterface: public HelperObject {
     void printStates(bool getNames = false);
     /** @brief input the simulation data to attach to
     @param[in] sobj the solvableObject to attach to
-    @param[in] sMode the solverMode associated with the solver
+    @param[in] sMode the SolverMode associated with the solver
     */
-    virtual void setSimulationData(SolvableObject* sobj, const solverMode& sMode);
+    virtual void setSimulationData(SolvableObject* sobj, const SolverMode& sMode);
     /** @brief input the simulation data to attach to
     @param[in] sobj the solvableObject to attach to
     */
     virtual void setSimulationData(SolvableObject* sobj);
 
-    /** @brief input the solverMode associated with the solver
-    @param[in] sMode the solverMode to attach to
+    /** @brief input the SolverMode associated with the solver
+    @param[in] sMode the SolverMode to attach to
     */
-    virtual void setSimulationData(const solverMode& sMode);
+    virtual void setSimulationData(const SolverMode& sMode);
 
     void setApproximation(const std::string& approx);
     /** @brief load up masks to the states
@@ -375,10 +375,10 @@ class SolverInterface: public HelperObject {
 
 /** @brief make a solver from a particular mode
 @param[in] sobj  the SolvableObject to link to
-@param[in] sMode the solverMode to construct the SolverInterface from
+@param[in] sMode the SolverMode to construct the SolverInterface from
 @return a unique_ptr to a SolverInterface object
 */
-std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const solverMode& sMode);
+std::unique_ptr<SolverInterface> makeSolver(SolvableObject* sobj, const SolverMode& sMode);
 /** @brief make a solver from a string
 @param[in] type the type of SolverInterface to create
 @return a unique_ptr to a SolverInterface object

@@ -22,10 +22,13 @@
 #    include <sunlinsol/sunlinsol_klu.h>
 #endif
 
+#include <algorithm>
 #include <cassert>
-#include <cstdio>
+#include <format>
+#include <iterator>
 #include <map>
 #include <memory>
+#include <print>
 #include <string>
 #include <sunlinsol/sunlinsol_dense.h>
 #include <vector>
@@ -50,20 +53,22 @@ namespace solvers {
         mode.dynamic = true;
         mode.differential = true;
         mode.algebraic = false;
+        max_iterations = 1500;
     }
 
-    cvodeInterface::cvodeInterface(SolvableObject* solveObj, const solverMode& sMode):
+    cvodeInterface::cvodeInterface(SolvableObject* solveObj, const SolverMode& sMode):
         sundialsInterface(solveObj, sMode)
     {
         mode.dynamic = true;
         mode.differential = true;
         mode.algebraic = false;
+        max_iterations = 1500;
     }
 
     cvodeInterface::~cvodeInterface()
     {
         // clear variables for CVode to use
-        if (flags[initialized_flag]) {
+        if (solverMem != nullptr) {
             CVodeFree(&solverMem);
         }
     }
@@ -77,20 +82,27 @@ namespace solvers {
 
     void cvodeInterface::cloneTo(SolverInterface* si, bool fullCopy) const
     {
-        sundialsInterface::cloneTo(si, fullCopy);
         auto ai = dynamic_cast<cvodeInterface*>(si);
-        if (ai == nullptr) {
-            return;
+        if (ai != nullptr) {
+            ai->maxStep = maxStep;
+            ai->minStep = minStep;
+            ai->step = step;
         }
-        ai->maxStep = maxStep;
-        ai->minStep = minStep;
-        ai->step = step;
+        sundialsInterface::cloneTo(si, fullCopy);
     }
 
     void cvodeInterface::allocate(count_t stateCount, count_t numRoots)
     {
         // load the vectors
         if (stateCount == svsize) {
+            if (numRoots != rootCount) {
+                if (flags[initialized_flag]) {
+                    setRootFinding(numRoots);
+                } else {
+                    rootCount = numRoots;
+                    rootsfound.resize(numRoots);
+                }
+            }
             return;
         }
         flags.reset(initialized_flag);
@@ -105,7 +117,8 @@ namespace solvers {
         if (solverMem != nullptr) {
             CVodeFree(&(solverMem));
         }
-        solverMem = CVodeCreate(CV_ADAMS, ctx);
+        freeLinearSolver();
+        solverMem = CVodeCreate(flags[use_bdf_flag] ? CV_BDF : CV_ADAMS, ctx);
         check_flag(solverMem, "CVodeCreate", 0);
 
         sundialsInterface::allocate(stateCount, numRoots);
@@ -113,7 +126,7 @@ namespace solvers {
 
     void cvodeInterface::setMaxNonZeros(count_t nonZeroCount)
     {
-        maxNNZ = nonZeroCount;
+        sundialsInterface::setMaxNonZeros(nonZeroCount);
         a1.reserve(nonZeroCount);
         a1.clear();
     }
@@ -128,14 +141,22 @@ namespace solvers {
 
     void cvodeInterface::set(const std::string& param, double val)
     {
+        if (param == "maxiterations") {
+            SolverInterface::set(param, val);
+            if (flags[initialized_flag]) {
+                int retval = CVodeSetMaxNumSteps(solverMem, max_iterations);
+                check_flag(&retval, "CVodeSetMaxNumSteps", 1);
+            }
+            return;
+        }
         bool checkStepUpdate = false;
         if (param == "step") {
             if (maxStep < 0 || maxStep == step) {
                 maxStep = val;
             }
-            if ((minStep < 0) || (minStep == step)) {
-                minStep = val;
-            }
+            step = val;
+            checkStepUpdate = true;
+        } else if (param == "initialstep" || param == "initstep") {
             step = val;
             checkStepUpdate = true;
         } else if (param == "maxstep") {
@@ -149,9 +170,15 @@ namespace solvers {
         }
         if (checkStepUpdate) {
             if (flags[initialized_flag]) {
-                CVodeSetMaxStep(solverMem, maxStep);
-                CVodeSetMinStep(solverMem, minStep);
-                CVodeSetInitStep(solverMem, step);
+                if (maxStep >= 0.0) {
+                    CVodeSetMaxStep(solverMem, maxStep);
+                }
+                if (minStep >= 0.0) {
+                    CVodeSetMinStep(solverMem, minStep);
+                }
+                if (step > 0.0) {
+                    CVodeSetInitStep(solverMem, step);
+                }
             }
         }
     }
@@ -160,11 +187,15 @@ namespace solvers {
     {
         long val = -1;
         if ((param == "resevals") || (param == "iterationcount")) {
-            //    CVodeGetNumResEvals(solverMem, &val);
+            if (flags[initialized_flag]) {
+                CVodeGetNumRhsEvals(solverMem, &val);
+            }
         } else if (param == "iccount") {
             val = icCount;
         } else if (param == "jac calls") {
-            CVodeGetNumGEvals(solverMem, &val);
+            if (flags[initialized_flag]) {
+                CVodeGetNumJacEvals(solverMem, &val);
+            }
         } else {
             return sundialsInterface::get(param);
         }
@@ -209,25 +240,36 @@ namespace solvers {
         CVodeGetTolScaleFactor(solverMem, &tolsfac);
         check_flag(&retval, "CVodeGetTolScaleFactor", 1);
 
-        std::string logstr = "CVode Run Statistics: \n";
-
-        logstr += "Number of steps                    = " + std::to_string(nst) + '\n';
-        logstr += "Number of residual evaluations     = " + std::to_string(nre) + '\n';
-        logstr += "Number of Jacobian evaluations     = " + std::to_string(jacCallCount) + '\n';
-        logstr += "Number of nonlinear iterations     = " + std::to_string(nni) + '\n';
-        logstr += "Number of error test failures      = " + std::to_string(netf) + '\n';
-        logstr += "Number of nonlinear conv. failures = " + std::to_string(ncfn) + '\n';
-        logstr += "Number of root fn. evaluations     = " + std::to_string(nge) + '\n';
-        logstr += "Current order used                 = " + std::to_string(kcur) + '\n';
-        logstr += "Current step                       = " + std::to_string(hcur) + '\n';
-        logstr += "Last order used                    = " + std::to_string(klast) + '\n';
-        logstr += "Last step                          = " + std::to_string(hlast) + '\n';
-        logstr += "Tolerance scale factor             = " + std::to_string(tolsfac) + '\n';
+        const auto logstr = std::format("CVode Run Statistics: \n"
+                                        "Number of steps                    = {}\n"
+                                        "Number of residual evaluations     = {}\n"
+                                        "Number of Jacobian evaluations     = {}\n"
+                                        "Number of nonlinear iterations     = {}\n"
+                                        "Number of error test failures      = {}\n"
+                                        "Number of nonlinear conv. failures = {}\n"
+                                        "Number of root fn. evaluations     = {}\n"
+                                        "Current order used                 = {}\n"
+                                        "Current step                       = {:f}\n"
+                                        "Last order used                    = {}\n"
+                                        "Last step                          = {:f}\n"
+                                        "Tolerance scale factor             = {:f}\n",
+                                        nst,
+                                        nre,
+                                        jacCallCount,
+                                        nni,
+                                        netf,
+                                        ncfn,
+                                        nge,
+                                        kcur,
+                                        hcur,
+                                        klast,
+                                        hlast,
+                                        tolsfac);
 
         if (sobj != nullptr) {
             //  sobj->log (sobj, logLevel, logstr);
         } else {
-            printf("\n%s", logstr.c_str());
+            std::print("\n{}", logstr);
         }
     }
 
@@ -243,14 +285,14 @@ namespace solvers {
         check_flag(&retval, "CVodeGetEstLocalErrors", 1);
         std::string logstr = "Error Weight\tEstimated Local Errors\n";
         for (index_t kk = 0; kk < svsize; ++kk) {
-            logstr += std::to_string(kk) + ':' + std::to_string(ewdata[kk]) + '\t' +
-                std::to_string(eldata[kk]) + '\n';
+            std::format_to(
+                std::back_inserter(logstr), "{}:{:f}\t{:f}\n", kk, ewdata[kk], eldata[kk]);
         }
 
         if (sobj != nullptr) {
             // sobj->log (sobj, logLevel, logstr);
         } else {
-            printf("\n%s", logstr.c_str());
+            std::print("\n{}", logstr);
         }
         NVECTOR_DESTROY(use_omp, eweight);
         NVECTOR_DESTROY(use_omp, ele);
@@ -289,9 +331,8 @@ namespace solvers {
             throw(InvalidSolverOperation());
         }
 
-        // auto jsize = sobj->jacobianSize(mode);
-
-        // dynInitializeB CVode - Sundials
+        maxNNZ = std::max(maxNNZ, sobj->jacobianSize(mode));
+        solverCallCount = jacCallCount = funcCallCount = rootCallCount = 0;
 
         int retval = CVodeSetUserData(solverMem, this);
         check_flag(&retval, "CVodeSetUserData", 1);
@@ -299,53 +340,56 @@ namespace solvers {
         // guessState an initial condition
         sobj->guessCurrentValue(time0, state_data(), deriv_data(), mode);
 
-        retval = CVodeInit(solverMem, cvodeFunc, time0, state);
+        const bool wasInitialized = flags[initialized_flag];
+        retval = wasInitialized ? CVodeReInit(solverMem, time0, state) :
+                                  CVodeInit(solverMem, cvodeFunc, time0, state);
         check_flag(&retval, "CVodeInit", 1);
 
-        if (rootCount > 0) {
-            rootsfound.resize(rootCount);
-            retval = CVodeRootInit(solverMem, rootCount, cvodeRootFunc);
-            check_flag(&retval, "CVodeRootInit", 1);
-        }
+        rootsfound.assign(rootCount, 0);
+        retval = CVodeRootInit(solverMem, rootCount, rootCount > 0 ? cvodeRootFunc : nullptr);
+        check_flag(&retval, "CVodeRootInit", 1);
 
         N_VConst(tolerance, abstols);
 
         retval = CVodeSVtolerances(solverMem, tolerance / 100, abstols);
         check_flag(&retval, "CVodeSVtolerances", 1);
 
-        retval = CVodeSetMaxNumSteps(solverMem, 1500);
+        retval = CVodeSetMaxNumSteps(solverMem, max_iterations);
         check_flag(&retval, "CVodeSetMaxNumSteps", 1);
 
+        if (!wasInitialized) {
+            freeLinearSolver();
 #ifdef KLU_ENABLE
-        if (flags[dense_flag]) {
+            if (flags[dense_flag]) {
+                J = SUNDenseMatrix(svsize, svsize, ctx);
+                check_flag(J, "SUNDenseMatrix", 0);
+                /* Create KLU solver object */
+                LS = SUNLinSol_Dense(state, J, ctx);
+                check_flag(LS, "SUNDenseLinearSolver", 0);
+            } else {
+                /* Create sparse SUNMatrix */
+                J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
+                check_flag(J, "SUNSparseMatrix", 0);
+
+                /* Create KLU solver object */
+                LS = SUNLinSol_KLU(state, J, ctx);
+                check_flag(LS, "SUNKLU", 0);
+            }
+#else
             J = SUNDenseMatrix(svsize, svsize, ctx);
-            check_flag(J, "SUNDenseMatrix", 0);
-            /* Create KLU solver object */
+            check_flag(J, "SUNSparseMatrix", 0);
+            /* Create Dense solver object */
             LS = SUNLinSol_Dense(state, J, ctx);
             check_flag(LS, "SUNDenseLinearSolver", 0);
-        } else {
-            /* Create sparse SUNMatrix */
-            J = SUNSparseMatrix(svsize, svsize, maxNNZ, CSR_MAT, ctx);
-            check_flag(J, "SUNSparseMatrix", 0);
-
-            /* Create KLU solver object */
-            LS = SUNLinSol_KLU(state, J, ctx);
-            check_flag(LS, "SUNKLU", 0);
-        }
-#else
-        J = SUNDenseMatrix(svsize, svsize, ctx);
-        check_flag(J, "SUNSparseMatrix", 0);
-        /* Create Dense solver object */
-        LS = SUNLinSol_Dense(state, J, ctx);
-        check_flag(LS, "SUNDenseLinearSolver", 0);
 #endif
 
-        retval = CVodeSetLinearSolver(solverMem, LS, J);
+            retval = CVodeSetLinearSolver(solverMem, LS, J);
 
-        check_flag(&retval, "IDADlsSetLinearSolver", 1);
+            check_flag(&retval, "CVodeSetLinearSolver", 1);
 
-        retval = CVodeSetJacFn(solverMem, cvodeJac);
-        check_flag(&retval, "IDADlsSetJacFn", 1);
+            retval = CVodeSetJacFn(solverMem, cvodeJac);
+            check_flag(&retval, "CVodeSetJacFn", 1);
+        }
 
         retval = CVodeSetMaxNonlinIters(solverMem, 20);
         check_flag(&retval, "CVodeSetMaxNonlinIters", 1);
@@ -364,6 +408,7 @@ namespace solvers {
         }
         setConstraints();
 
+        solveTime = time0;
         flags.set(initialized_flag);
     }
 
@@ -406,13 +451,14 @@ namespace solvers {
                            &tret,
                            (stepMode == step_mode::normal) ? CV_NORMAL : CV_ONE_STEP);
         tReturn = tret;
+        solveTime = tret;
         check_flag(&retval, "CVodeSolve", 1, false);
         if (retval == CV_ROOT_RETURN) {
             retval = SOLVER_ROOT_FOUND;
         }
-        if (retval >= 0) {
-            // get the derivative information
-            CVodeGetDky(solverMem, tStop, 1, dstate_dt);
+        if (retval == CV_SUCCESS || retval == CV_TSTOP_RETURN) {
+            int dkyRet = CVodeGetDky(solverMem, tret, 1, dstate_dt);
+            check_flag(&dkyRet, "CVodeGetDky", 1);
         }
         return retval;
     }

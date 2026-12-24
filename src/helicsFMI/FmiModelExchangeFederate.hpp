@@ -77,46 +77,46 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
     /** set flags on the object or federate*/
     bool setFlag(const std::string& flag, bool val);
 
-    virtual solver_index_type jacobianSize(const griddyn::solverMode& sMode) const override;
+    virtual solver_index_type jacobianSize(const griddyn::SolverMode& sMode) const override;
 
     virtual void guessCurrentValue(double time,
                                    double state[],
                                    double dstate_dt[],
-                                   const griddyn::solverMode& sMode) override;
+                                   const griddyn::SolverMode& sMode) override;
 
     virtual int residualFunction(double time,
                                  const double state[],
                                  const double dstate_dt[],
                                  double resid[],
-                                 const griddyn::solverMode& sMode) noexcept override;
+                                 const griddyn::SolverMode& sMode) noexcept override;
 
     virtual int derivativeFunction(double time,
                                    const double state[],
                                    double dstate_dt[],
-                                   const griddyn::solverMode& sMode) noexcept override;
+                                   const griddyn::SolverMode& sMode) noexcept override;
 
     virtual int algUpdateFunction(double time,
                                   const double state[],
                                   double update[],
-                                  const griddyn::solverMode& sMode,
+                                  const griddyn::SolverMode& sMode,
                                   double alpha) noexcept override;
 
     virtual int jacobianFunction(double time,
                                  const double state[],
                                  const double dstate_dt[],
-                                 matrixData<double>& matrix,
+                                 MatrixData<double>& matrix,
                                  double jacConst,
-                                 const griddyn::solverMode& sMode) noexcept override;
+                                 const griddyn::SolverMode& sMode) noexcept override;
     virtual int rootFindingFunction(double time,
                                     const double state[],
                                     const double dstate_dt[],
                                     double roots[],
-                                    const griddyn::solverMode& sMode) noexcept override;
+                                    const griddyn::SolverMode& sMode) noexcept override;
 
     virtual int dynAlgebraicSolve(double time,
                                   const double diffState[],
                                   const double deriv[],
-                                  const griddyn::solverMode& sMode) noexcept override;
+                                  const griddyn::SolverMode& sMode) noexcept override;
 
   private:
     void loadFMUInformation();

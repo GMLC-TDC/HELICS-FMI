@@ -1,25 +1,19 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
-#include "utilities/matrixData.hpp"
+#include "utilities/MatrixData.hpp"
 
 #include <boost/numeric/ublas/matrix_sparse.hpp>
 
 /** @brief class implementing an expandable sparse matrix based on the boost matrices geared for
  * Jacobian entries*/
 template<class type>
-class matrixDataBoost: public matrixData<type> {
+class MatrixDataBoost: public MatrixData<type> {
   public:
     boost::numeric::ublas::mapped_matrix<type, boost::numeric::ublas::column_major>
         m;  //!< boost matrix to interface
@@ -28,45 +22,51 @@ class matrixDataBoost: public matrixData<type> {
     @param[in] R  number of rows
     @param[in] C  number of columns
     */
-    matrixDataBoost(count_t R, count_t C): matrixData<type>(R, C), m(R, C) {}
+    MatrixDataBoost(count_t R, count_t C): MatrixData<type>(R, C), m(R, C) {}
     /**
      * function to clear the data
      */
     void clear() override { m.clear(); }
+    /// Insert the supplied value at the specified matrix coordinate.
     void assign(index_t X, index_t Y, const type& num) override
     {
         m(X, Y) += num;
         // printf("insert [%d,%d]=%f\n", X, Y, num);
     }
 
+    /// Return the number of stored nonzero entries.
     count_t size() const override { return static_cast<count_t>(m.nnz()); }
     count_t capacity() const override { return m.nnz_capacity(); }
     /**
      * @brief don't use this function
      */
-    matrixElement<type> element(index_t N) { return matrixElement<type>(); }
+    MatrixElement<type> element(index_t N) { return MatrixElement<type>(); }
     /**
      * @brief don't use this function
      */
-    matrixElement<type> start() override
+    MatrixElement<type> start() override
     {
-        return {matrixData<type>::rowLim, matrixData<type>::colLim, type(0)};
+        return {MatrixData<type>::rowLim, MatrixData<type>::colLim, type(0)};
     }
     /**
      * @brief don't use this function
      */
-    matrixElement<type> next() override
+    MatrixElement<type> next() override
     {
-        return {matrixData<type>::rowLim, matrixData<type>::colLim, type(0)};
+        return {MatrixData<type>::rowLim, MatrixData<type>::colLim, type(0)};
     }
     type at(index_t rowN, index_t colN) const override { return m(rowN, colN); }
+    /// Return an iterator to the first stored entry.
     auto begin() const { return matriIteratorBoost(this, 0); }
+    /// Return an iterator to the position after the last stored entry.
     auto end() const { return matriIteratorBoost(this, size()); }
 
   protected:
-    class matrixIteratorBoost {
+    /// Iterator over entries of the Boost-backed matrix.
+    class MatrixIteratorBoost {
       public:
-        explicit matrixIteratorBoost(const matrixDataBoost<type>* matrixData, index_t start = 0)
+        /// Construct an iterator at the supplied entry index.
+        explicit MatrixIteratorBoost(const MatrixDataBoost<type>* MatrixData, index_t start = 0)
         {
             if (start == 0) {
                 cptr = mDB->m.begin1();
@@ -88,7 +88,8 @@ class matrixDataBoost: public matrixData<type> {
             }
         }
 
-        matrixIteratorBoost& operator++() override
+        /// Advance the iterator to the next entry.
+        MatrixIteratorBoost& operator++() override
         {
             ++cptr2;
             if (cptr2 == cptr2end) {
@@ -106,13 +107,14 @@ class matrixDataBoost: public matrixData<type> {
             }
         }
 
-        virtual matrixElement<type> operator*() const override
+        /// Return the matrix element at the current iterator position.
+        virtual MatrixElement<type> operator*() const override
         {
             return {cptr2.index1(), cptr2.index2(), *cptr2};
         }
 
       private:
-        matrixDataBoost<type>* mDB = nullptr;
+        MatrixDataBoost<type>* mDB = nullptr;
         decltype(mDB->m.begin1()) cptr;
         decltype(cptr->begin()) cptr2;
         decltype(cptr->end()) cptr2end;

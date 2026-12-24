@@ -27,7 +27,7 @@ namespace solvers {
         mode.differential = true;
         mode.algebraic = false;
     }
-    basicOdeSolver::basicOdeSolver(SolvableObject* solveObj, const solverMode& sMode):
+    basicOdeSolver::basicOdeSolver(SolvableObject* solveObj, const SolverMode& sMode):
         SolverInterface(solveObj, sMode)
     {
     }
@@ -127,7 +127,7 @@ namespace solvers {
             return FUNCTION_EXECUTION_SUCCESS;
         }
         double Tstep = (std::min)(deltaT, tStop - solveTime);
-        if (mode.pairedOffsetIndex != invalidLocation) {
+        if (mode.pairedOffsetIndex != kNullLocation) {
             int ret = sobj->dynAlgebraicSolve(solveTime, state.data(), deriv.data(), mode);
             if (ret < FUNCTION_EXECUTION_SUCCESS) {
                 return ret;

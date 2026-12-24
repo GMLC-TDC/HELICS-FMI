@@ -1,31 +1,23 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
-/** @file
- *  @brief define some operations related to matrixData objects
- */
 #pragma once
 
-#include "matrixData.hpp"
-
+/** @file
+ *  @brief define some operations related to MatrixData objects
+ */
+#include "MatrixData.hpp"
 #include <vector>
 /** multiply a matrix data object by a vector
 @details assumes vec has the appropriate size otherwise undefined behavior will occur
 @param[in] md the matrix to multiply size MxN
 @param[in] vec the vector data to multiply at least size N
-@param[out] res the location to store the results
-@return a vector with the results the vector will be of length M
+@param[out] res the location to store the results, with length M
 */
-void matrixDataMultiply(matrixData<double>& md, const double vec[], double res[]);
+void matrixDataMultiply(MatrixData<double>& md, const double vec[], double res[]);
 
 /** multiply a matrix data object by a vector
 @details assumes vec has the appropriate size otherwise undefined behavior will occur
@@ -33,4 +25,4 @@ void matrixDataMultiply(matrixData<double>& md, const double vec[], double res[]
 @param[in] vec the vector data to multiply at least size N
 @return a vector with the results the vector will be of length M
 */
-std::vector<double> matrixDataMultiply(matrixData<double>& md, const double vec[]);
+std::vector<double> matrixDataMultiply(MatrixData<double>& md, const double vec[]);

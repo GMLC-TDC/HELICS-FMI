@@ -12,6 +12,7 @@
 
 #include <iostream>
 #include <memory>
+#include <print>
 #include <string>
 
 using gmlc::utilities::numeric_conversionComplete;
@@ -65,7 +66,7 @@ bool XmlReaderElement::loadFile(const std::string& fileName)
         mElement = mDoc->document_element();
         return true;
     }
-    std::cerr << "unable to load xml file " << fileName << ": " << res.description() << '\n';
+    std::println(std::cerr, "unable to load xml file {}: {}", fileName, res.description());
     mDoc = nullptr;
     return false;
 }
@@ -79,7 +80,7 @@ bool XmlReaderElement::parse(const std::string& inputString)
         mElement = mDoc->document_element();
         return true;
     }
-    std::cerr << "unable to parse xml string: " << res.description() << '\n';
+    std::println(std::cerr, "unable to parse xml string: {}", res.description());
     mDoc = nullptr;
     return false;
 }

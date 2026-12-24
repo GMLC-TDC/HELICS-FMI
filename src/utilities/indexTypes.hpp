@@ -1,18 +1,10 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
-
-#include "helics-fmi/helics-fmi-config.h"
 
 #include <cstdint>
 #include <limits>
@@ -41,11 +33,11 @@ constexpr index_t kInvalidLocation(std::numeric_limits<index_t>::max() - 1);
 constexpr index_t kIndexMax(std::numeric_limits<index_t>::max());
 constexpr count_t kCountMax(std::numeric_limits<count_t>::max());
 
-constexpr index_t operator"" _ind(unsigned long long val)
+constexpr index_t operator""_ind(unsigned long long val)  // NOLINT
 {
     return index_t(val);
 }
-constexpr count_t operator"" _cnt(unsigned long long val)
+constexpr count_t operator""_cnt(unsigned long long val)  // NOLINT
 {
     return count_t(val);
 }

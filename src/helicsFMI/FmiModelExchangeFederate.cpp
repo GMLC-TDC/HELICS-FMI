@@ -13,6 +13,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include <iostream>
 #include <memory>
+#include <print>
 #include <string>
 #include <utility>
 
@@ -39,7 +40,8 @@ try: fed(name, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {
-    std::cout << "error in constructor of federate:" << e.what() << std::endl;
+    std::println(std::cout, "error in constructor of federate:{}", e.what());
+    std::cout.flush();
     throw;
 }
 
@@ -66,7 +68,8 @@ try: fed(name, core, fedInfo), me(std::move(obj)) {
     loadFMUInformation();
 }
 catch (const std::exception& e) {
-    std::cout << "error in constructor of federate:" << e.what() << std::endl;
+    std::println(std::cout, "error in constructor of federate:{}", e.what());
+    std::cout.flush();
     throw;
 }
 
@@ -215,7 +218,7 @@ void FmiModelExchangeFederate::run(helics::Time stop)
 }
 
 solver_index_type
-    FmiModelExchangeFederate::jacobianSize([[maybe_unused]] const griddyn::solverMode& sMode) const
+    FmiModelExchangeFederate::jacobianSize([[maybe_unused]] const griddyn::SolverMode& sMode) const
 {
     return 0;
 }
@@ -223,7 +226,7 @@ solver_index_type
 void FmiModelExchangeFederate::guessCurrentValue([[maybe_unused]] double time,
                                                  double state[],
                                                  double dstate_dt[],
-                                                 [[maybe_unused]] const griddyn::solverMode& sMode)
+                                                 [[maybe_unused]] const griddyn::SolverMode& sMode)
 {
     if (hasDifferential(sMode)) {
         me->getStates(state);
@@ -237,7 +240,7 @@ int FmiModelExchangeFederate::residualFunction(double time,
                                                const double state[],
                                                const double dstate_dt[],
                                                double resid[],
-                                               const griddyn::solverMode& sMode) noexcept
+                                               const griddyn::SolverMode& sMode) noexcept
 
 {
     if (hasDifferential(sMode)) {
@@ -255,7 +258,7 @@ int FmiModelExchangeFederate::derivativeFunction(
     [[maybe_unused]] double time,
     const double state[],
     double dstate_dt[],
-    [[maybe_unused]] const griddyn::solverMode& sMode) noexcept
+    [[maybe_unused]] const griddyn::SolverMode& sMode) noexcept
 {
     me->setStates(state);
     me->getDerivatives(dstate_dt);
@@ -266,7 +269,7 @@ int FmiModelExchangeFederate::derivativeFunction(
 int FmiModelExchangeFederate::algUpdateFunction([[maybe_unused]] double time,
                                                 [[maybe_unused]] const double state[],
                                                 [[maybe_unused]] double update[],
-                                                [[maybe_unused]] const griddyn::solverMode& sMode,
+                                                [[maybe_unused]] const griddyn::SolverMode& sMode,
                                                 [[maybe_unused]] double alpha) noexcept
 {
     return 0;
@@ -276,9 +279,9 @@ int FmiModelExchangeFederate::jacobianFunction(
     [[maybe_unused]] double time,
     [[maybe_unused]] const double state[],
     [[maybe_unused]] const double dstate_dt[],
-    [[maybe_unused]] matrixData<double>& matrix,
+    [[maybe_unused]] MatrixData<double>& matrix,
     [[maybe_unused]] double jacConst,
-    [[maybe_unused]] const griddyn::solverMode& sMode) noexcept
+    [[maybe_unused]] const griddyn::SolverMode& sMode) noexcept
 {
     return 0;
 }
@@ -288,7 +291,7 @@ int FmiModelExchangeFederate::rootFindingFunction(
     [[maybe_unused]] const double state[],
     [[maybe_unused]] const double dstate_dt[],
     [[maybe_unused]] double roots[],
-    [[maybe_unused]] const griddyn::solverMode& sMode) noexcept
+    [[maybe_unused]] const griddyn::SolverMode& sMode) noexcept
 {
     return 0;
 }
@@ -297,7 +300,7 @@ int FmiModelExchangeFederate::dynAlgebraicSolve(
     [[maybe_unused]] double time,
     [[maybe_unused]] const double diffState[],
     [[maybe_unused]] const double deriv[],
-    [[maybe_unused]] const griddyn::solverMode& sMode) noexcept
+    [[maybe_unused]] const griddyn::SolverMode& sMode) noexcept
 {
     return 0;
 }

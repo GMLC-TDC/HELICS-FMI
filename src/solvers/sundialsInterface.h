@@ -12,7 +12,7 @@
 
 #pragma once
 #include "solverInterface.h"
-#include "utilities/matrixDataSparse.hpp"
+#include "utilities/MatrixDataSparse.hpp"
 
 #include <cstdio>
 #include <memory>
@@ -67,7 +67,7 @@ namespace solvers {
     @param[out] J the SUNDIALS matrix to store the data
     @param[in] svsize the number of states representing the matrix
     */
-    void matrixDataToSUNMatrix(matrixData<double>& md, SUNMatrix J, solver_index_type svsize);
+    void matrixDataToSUNMatrix(MatrixData<double>& md, SUNMatrix J, solver_index_type svsize);
 
 #endif
     /** brief abstract base class for SUNDIALS based SolverInterface objects doesn't really do
@@ -93,9 +93,9 @@ namespace solvers {
         explicit sundialsInterface(const std::string& objName = "sundials");
         /** @brief constructor loading the SolverInterface structure*
         @param[in] sobj  the solvableObject to link with
-        @param[in] sMode the solverMode for the solver
+        @param[in] sMode the SolverMode for the solver
         */
-        sundialsInterface(SolvableObject* sobj, const solverMode& sMode);
+        sundialsInterface(SolvableObject* sobj, const SolverMode& sMode);
         /** @brief destructor
          */
         virtual ~sundialsInterface();
@@ -128,6 +128,7 @@ namespace solvers {
                                N_Vector tmp2);
 
       protected:
+        void freeLinearSolver();
         void KLUReInit(sparse_reinit_modes sparseReInitMode);
     };
 

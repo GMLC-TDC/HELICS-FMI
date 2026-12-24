@@ -1,43 +1,38 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
 #include "indexTypes.hpp"
-
 #include <iterator>
 #include <utility>
 
 /** @brief convenience structure for returning data
  */
 template<class ValueT>
-class matrixElement {
+class MatrixElement {
   public:
+    /// Scalar value type stored in a matrix element.
     using value_t = ValueT;
 
     index_t row;  //!< row
     index_t col;  //!< column
     value_t data;  //!< value
-    matrixElement() = default;
-    matrixElement(index_t R, index_t C, value_t D) noexcept: row{R}, col{C}, data{std::move(D)} {}
+    MatrixElement() = default;
+    /// Construct a matrix element at the supplied row and column with the given value.
+    MatrixElement(index_t R, index_t C, value_t D) noexcept: row{R}, col{C}, data{std::move(D)} {}
 };
 
 template<class X>
-static bool compareRow(const matrixElement<X>& A, const matrixElement<X>& B)
+static bool compareRow(const MatrixElement<X>& A, const MatrixElement<X>& B)
 {
     return (A.row < B.row) ? true : ((A.row > B.row) ? false : (A.col < B.col));
 }
 template<class X>
-static bool compareCol(const matrixElement<X>& A, const matrixElement<X>& B)
+static bool compareCol(const MatrixElement<X>& A, const MatrixElement<X>& B)
 {
     return (A.col < B.col) ? true : ((A.col > B.col) ? false : (A.row < B.row));
 }
@@ -45,7 +40,7 @@ static bool compareCol(const matrixElement<X>& A, const matrixElement<X>& B)
 /** @brief class implementing a matrix entry class for handling Jacobian entries
  *
  *  @details this is a purely virtual interface a specific
- *  instantiation is required in general matrixData objects are not
+ *  instantiation is required in general MatrixData objects are not
  *  thread safe, accessing from more than one thread at a time will
  *  likely be problematic, because they are virtual classes, no
  *  specific iterator is possible without dynamic allocation and that
@@ -56,8 +51,9 @@ static bool compareCol(const matrixElement<X>& A, const matrixElement<X>& B)
  *  that may be more useful. individual classes
  */
 template<class ValueT = double>
-class matrixData {
+class MatrixData {
   public:
+    /// Scalar value type stored by the matrix.
     using value_t = ValueT;
 
   public:
@@ -65,29 +61,29 @@ class matrixData {
      *  @param[in] rows  the initial row limit
      *  @param[in] cols the initial column limit
      */
-    explicit matrixData(index_t rows = kIndexMax, index_t cols = kIndexMax) noexcept:
+    explicit MatrixData(index_t rows = kIndexMax, index_t cols = kIndexMax) noexcept:
         rowLim{rows}, colLim{cols}
     {
     }
 
     /** @brief virtual destructor */
-    virtual ~matrixData() = default;
+    virtual ~MatrixData() = default;
 
     /** @brief function to clear the data */
     virtual void clear() = 0;
 
     /**
      *  @brief add a new Jacobian element
-     *  @param[in] row the row index of the element
-     *  @param[in] col the column index of the element
+     *  @param[in] row the row of the element
+     *  @param[in] col the column of the element
      *  @param[in] num the value of the element
      */
     virtual void assign(index_t row, index_t col, value_t num) = 0;
 
     /** @brief assign with a check on the row
      *  add a new Jacobian element if the arguments are valid (row<rowNum)
-     *  @param[in] row the row index of the element
-     *  @param[in] col the column index of the element
+     *  @param[in] row the row of the element
+     *  @param[in] col the column of the element
      *  @param[in] num the value of the element
      */
     void assignCheckRow(index_t row, index_t col, value_t num)
@@ -99,8 +95,8 @@ class matrixData {
 
     /** @brief assign with a check on the col
      *  add a new Jacobian element if the arguments are valid (col<colLim)
-     *  @param[in] row the row index of the element
-     *  @param[in] col the column index of the element
+     *  @param[in] row the row of the element
+     *  @param[in] col the column of the element
      *  @param[in] num the value of the element
      */
     void assignCheckCol(index_t row, index_t col, value_t num)
@@ -141,17 +137,14 @@ class matrixData {
   private:
     /**
      *  @brief private function for derived classes to notify of a limitUpdate
-     *  @param newRowLimit the new rowLimit
-     * @param newColLimit the new colLimit
+     *  @param[in] newRowLimit the new row limit
+     *  @param[in] newColLimit the new column limit
      */
     virtual void limitUpdate(index_t newRowLimit, index_t newColLimit)
     {
         (void)(newRowLimit), void(newColLimit);
     }
-    /**
-     *  @brief get the number of points
-     *  @return the number of points
-     */
+
   public:
     /**
      *  @brief set the maximum row count
@@ -172,6 +165,7 @@ class matrixData {
         limitUpdate(rowLim, colLim);
     };
 
+    /// Return the number of entries represented by the matrix storage.
     virtual count_t size() const = 0;
     /**
      *  @brief get the current capacity
@@ -196,9 +190,9 @@ class matrixData {
      *  @param[in] N the element number to return
      *  @return the element corresponding to the index
      */
-    virtual matrixElement<value_t> element(index_t N) const = 0;
+    virtual MatrixElement<value_t> element(index_t N) const = 0;
 
-    /**  @brief change the matrixData to a compact sorted form
+    /**  @brief change the MatrixData to a compact sorted form
      */
     virtual void compact()
     {
@@ -217,17 +211,17 @@ class matrixData {
      *
      *  @return a triple with the row/col/val of the first element
      */
-    virtual matrixElement<value_t> next() { return element(cur++); }
+    virtual MatrixElement<value_t> next() { return element(cur++); }
     /**
      *  @brief check if the data sequence is at its end
      *  @return true if there are more points to grab false if not
      */
     virtual bool moreData() { return (cur < size()); }
     /**
-     *  @brief merge 2 matrixData structures together
-     *  @param[in] a2 the matrixData to merge in
+     *  @brief merge 2 MatrixData structures together
+     *  @param[in] a2 the MatrixData to merge in
      */
-    virtual void merge(matrixData<value_t>& a2)
+    virtual void merge(MatrixData<value_t>& a2)
     {
         count_t count = a2.size();
         a2.start();
@@ -238,13 +232,13 @@ class matrixData {
     }
 
     /**
-     *  @brief merge 2 matrixData structures together
+     *  @brief merge 2 MatrixData structures together
      *
-     *  @param[in] a2 the matrixData to merge in
+     *  @param[in] a2 the MatrixData to merge in
      *  @param[in] scale a double scaler for each of the elements in
      *  the second matrix;
      */
-    virtual void merge(matrixData<value_t>& a2, value_t scale)
+    virtual void merge(MatrixData<value_t>& a2, value_t scale)
     {
         count_t count = a2.size();
         a2.start();
@@ -254,12 +248,12 @@ class matrixData {
         }
     }
     /**
-     *  @merge copy and translate a row from a2 into the calling matrixData
-     *  @param[in] a2 the matrixData to  copy and translate
+     *  Copy and translate a row from a2 into the calling MatrixData.
+     *  @param[in] a2 the MatrixData to  copy and translate
      *  @param[in] origRow  the original row
      *  @param[in] newRow the new row Value
      */
-    virtual void copyTranslateRow(matrixData<value_t>& a2, index_t origRow, index_t newRow)
+    virtual void copyTranslateRow(MatrixData<value_t>& a2, index_t origRow, index_t newRow)
     {
         count_t count = a2.size();
         a2.start();

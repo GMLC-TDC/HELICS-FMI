@@ -13,7 +13,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi2TypesPlatform.h"
 #include "fmiEnumDefinitions.h"
 #include "units/units.hpp"
-#include "utilities/matrixDataOrdered.hpp"
+#include "utilities/MatrixDataOrdered.hpp"
 
 #ifdef __GNUC__
 #    pragma GCC diagnostic push
@@ -175,11 +175,11 @@ class FmiInfo {
     /// map translating strings to indices into the variables array
     std::map<std::string, int> variableLookup;
     /// the output dependency information
-    matrixDataOrdered<sparse_ordering::row_ordered, int> outputDep;
+    MatrixDataOrdered<SparseOrdering::ROW_ORDERED, int> outputDep;
     /// the derivative dependency information
-    matrixDataOrdered<sparse_ordering::row_ordered, int> derivDep;
+    MatrixDataOrdered<SparseOrdering::ROW_ORDERED, int> derivDep;
     /// the initial unknown dependency information
-    matrixDataOrdered<sparse_ordering::row_ordered, int> unknownDep;
+    MatrixDataOrdered<SparseOrdering::ROW_ORDERED, int> unknownDep;
     std::vector<int> outputs;  //!< a list of the output indices
     std::vector<int> parameters;  //!< a list of all the parameters
     std::vector<int> local;  //!< a list of the local variables

@@ -12,8 +12,29 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + "BouncingBall.fmu";
+
+TEST(loadtests, loggerCallbackFormatting)
+{
+    FmiLogger logger;
+    std::string category;
+    std::string message;
+    logger.setLoggerCallback([&](std::string_view logCategory, std::string_view logMessage) {
+        category = logCategory;
+        message = logMessage;
+    });
+
+    loggerFunc(&logger, "instance", fmi2OK, "data", "%s=%d", "value", 42);
+    EXPECT_EQ(category, "data");
+    EXPECT_EQ(message, "instance(0):value=42");
+
+    const std::string longMessage(2048, 'x');
+    loggerFunc(&logger, "instance", fmi2Warning, "warning", "%s", longMessage.c_str());
+    EXPECT_EQ(category, "warning");
+    EXPECT_EQ(message, "instance(1):" + longMessage.substr(0, 1023));
+}
 
 TEST(loadtests, ExtractFMU)
 {

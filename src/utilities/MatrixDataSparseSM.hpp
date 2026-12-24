@@ -1,20 +1,13 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
-#include "matrixData.hpp"
-#include "matrixDataOrdering.hpp"
-
+#include "MatrixData.hpp"
+#include "MatrixDataOrdering.hpp"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -24,15 +17,18 @@
 #include <vector>
 
 /** @brief simple class for compute the keyIndex from a row and column and inverting it*/
-template<class X, sparse_ordering M>
-class keyCompute {  // default is row ordered
+template<class X, SparseOrdering M>
+class KeyCompute {  // default is row ordered
   public:
+    /// Pack row and column indices into a row-ordered sparse key.
     static X keyGen(index_t rowIndex, index_t colIndex)
     {
         return ((static_cast<X>(rowIndex) << vshift) + static_cast<X>(colIndex));
     }
 
+    /// Decode the row index from the packed key.
     static index_t row(X key) { return static_cast<index_t>(key >> vshift); }
+    /// Decode the column index from the packed key.
     static index_t col(X key) { return static_cast<index_t>(key & mask); }
 
   private:
@@ -40,15 +36,19 @@ class keyCompute {  // default is row ordered
     static constexpr X mask = (X(1) << vshift) - 1;
 };
 
+/// Packed key operations for column-ordered sparse storage.
 template<class X>
-class keyCompute<X, sparse_ordering::column_ordered> {
+class KeyCompute<X, SparseOrdering::COLUMN_ORDERED> {
   public:
+    /// Pack row and column indices into a column-ordered sparse key.
     static X keyGen(index_t rowIndex, index_t colIndex)
     {
         return ((static_cast<X>(colIndex) << vshift) + static_cast<X>(rowIndex));
     }
 
+    /// Decode the column index from the packed key.
     static index_t col(X key) { return static_cast<index_t>(key >> vshift); }
+    /// Decode the row index from the packed key.
     static index_t row(X key) { return static_cast<index_t>(key & mask); }
 
   private:
@@ -57,17 +57,19 @@ class keyCompute<X, sparse_ordering::column_ordered> {
 };
 
 /** @brief simple class for compute the blockIndex from a row and column and inverting it*/
-template<count_t K, sparse_ordering M>
-class blockCompute {
+template<count_t K, SparseOrdering M>
+class BlockCompute {
   public:
+    /// Determine the storage block for a matrix coordinate.
     index_t blockIndexGen(index_t row, index_t col) const
     {
-        return (((M == sparse_ordering::row_ordered) ? row : col) + bias) >> kShift;
+        return (((M == SparseOrdering::ROW_ORDERED) ? row : col) + bias) >> kShift;
     };
 
+    /// Configure the block partition from the maximum matrix indices.
     void setMaxIndex(index_t rowMax, index_t colMax)
     {
-        index_t keyMax = (M == sparse_ordering::row_ordered) ? rowMax : colMax;
+        index_t keyMax = (M == SparseOrdering::ROW_ORDERED) ? rowMax : colMax;
         index_t remaining = keyMax;
         int shiftCount = 0;
         while (remaining > 1) {
@@ -91,17 +93,19 @@ class blockCompute {
 };
 
 /** @brief simple class for compute the blockIndex from a row and column and inverting it*/
-template<sparse_ordering M>
-class blockCompute<1, M> {
+template<SparseOrdering M>
+class BlockCompute<1, M> {
   public:
+    /// Determine which of the two storage blocks contains the coordinate.
     index_t blockIndexGen(index_t row, index_t col) const
     {
-        return (((M == sparse_ordering::row_ordered) ? row : col) >= split);
+        return (((M == SparseOrdering::ROW_ORDERED) ? row : col) >= split);
     }
 
+    /// Configure the split between the two storage blocks.
     void setMaxIndex(index_t rowMax, index_t colMax)
     {
-        index_t key = (M == sparse_ordering::row_ordered) ? rowMax : colMax;
+        index_t key = (M == SparseOrdering::ROW_ORDERED) ? rowMax : colMax;
         split = (key >> 1);
     }
 
@@ -119,28 +123,57 @@ is approximately 2x that used in the single column structure
 template<count_t K,
          class X = std::uint32_t,
          class ValueT = double,
-         sparse_ordering M = sparse_ordering::row_ordered>
-class matrixDataSparseSMB: public matrixData<ValueT> {
+         SparseOrdering M = SparseOrdering::ROW_ORDERED>
+class MatrixDataSparseSMB: public MatrixData<ValueT> {
     static_assert(std::is_integral<X>::value, "class X must be of integral type");
     static_assert(std::is_unsigned<X>::value, "class X must be of an unsigned type");
     using pLoc = std::pair<X, ValueT>;
     using cIterator = typename std::vector<pLoc>::const_iterator;
+    static constexpr count_t bucketCount = (count_t{1} << K);
 
   private:
-    keyCompute<X, M>
+    count_t findNextNonEmptyBucket(count_t start) const
+    {
+        for (count_t bucket = start; bucket < bucketCount; ++bucket) {
+            if (!dVec[bucket].empty()) {
+                return bucket;
+            }
+        }
+        return bucketCount;
+    }
+
+    count_t nextBucket(count_t current) const
+    {
+        if (current >= bucketCount) {
+            return bucketCount;
+        }
+        bool skipCurrent = true;
+        for (count_t bucket = current; bucket < bucketCount; ++bucket) {
+            if (skipCurrent) {
+                skipCurrent = false;
+                continue;
+            }
+            if (!dVec[bucket].empty()) {
+                return bucket;
+            }
+        }
+        return bucketCount;
+    }
+
+    KeyCompute<X, M>
         key_computer;  //!< object that generators the keys and extracts row and column information
-    std::array<std::vector<pLoc>, (1 << K)> dVec;  //!< the vector of pairs containing the data
+    std::array<std::vector<pLoc>, bucketCount> dVec;  //!< the vector of pairs containing the data
     count_t sortCount = 0;  //!< count of the last sort operation
-    blockCompute<K, M> block_computer;  //!< object that generates the appropriate block index;
+    BlockCompute<K, M> block_computer;  //!< object that generates the appropriate block index;
     cIterator cptr;  //!< ptr to the beginning of the sequence;
     cIterator iend;  //!< ptr to the end of the current sequence;
-    int ci = 0;  //!< indicator of which vector of the array we are sequencing on;
+    count_t ci = 0;  //!< indicator of which vector of the array we are sequencing on;
   public:
     /** @brief constructor
       the actual storage space used is approx 2x startCount due to expected unevenness in the array
     @param[in] startCount  the number of elements to reserve
     */
-    explicit matrixDataSparseSMB(index_t startCount = 1000)
+    explicit MatrixDataSparseSMB(index_t startCount = 1000)
     {
         for (auto& dvk : dVec) {
             dvk.reserve(startCount >> (K - 1));
@@ -153,10 +186,11 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
         }
     };
 
+    /// Insert an entry at the supplied row and column.
     void assign(index_t row, index_t col, ValueT num) override
     {
         auto temp = block_computer.blockIndexGen(row, col);
-        assert(temp < (1 << K));
+        assert(temp < bucketCount);
         dVec[temp].emplace_back(key_computer.keyGen(row, col), num);
     }
 
@@ -166,6 +200,7 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
             dvk.reserve(reserveSize >> (K - 1));
         }
     }
+    /// Return the number of stored entries across all blocks.
     count_t size() const override
     {
         count_t sz = 0;
@@ -196,7 +231,7 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
         // std::sort(dVec.begin(), dVec.end(), compareLocSM);
         auto fp = [](const pLoc& A, const pLoc& B) { return (A.first < B.first); };
         for (auto& dvk : dVec) {
-            std::sort(dvk.begin(), dvk.end(), fp);
+            std::stable_sort(dvk.begin(), dvk.end(), fp);
         }
         sortCount = size();
     }
@@ -232,9 +267,9 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
         sortCount = size();
     }
 
-    matrixElement<ValueT> element(index_t N) const override
+    MatrixElement<ValueT> element(index_t N) const override
     {
-        int ii = 0;
+        count_t ii = 0;
         index_t sz1 = 0;
         auto sz2 = static_cast<index_t>(dVec[0].size());
         while (N >= sz2) {
@@ -242,52 +277,51 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
             ++ii;
             sz2 += static_cast<index_t>(dVec[ii].size());
         }
-        assert(ii < (1 << K));
+        assert(ii < bucketCount);
         return {key_computer.row(dVec[ii][N - sz1].first),
                 key_computer.col(dVec[ii][N - sz1].first),
                 dVec[ii][N - sz1].second};
     }
 
-    auto begin() const { return matrixIteratorSM(this, 0); }
-    auto end() const { return matrixIteratorSM(this, size()); }
+    /// Return an iterator to the first stored entry.
+    auto begin() const { return MatrixIteratorSM(this, 0); }
+    /// Return an iterator to the position after the last stored entry.
+    auto end() const { return MatrixIteratorSM(this, size()); }
     void start() override
     {
-        ci = 0;
-        while (dVec[ci].empty()) {
-            ++ci;
-            if (ci == (1 << K)) {
-                --ci;
-                break;
-            }
+        ci = findNextNonEmptyBucket(0);
+        if (ci < bucketCount) {
+            cptr = dVec[ci].cbegin();
+            iend = dVec[ci].cend();
+        } else {
+            cptr = {};
+            iend = {};
         }
-        cptr = dVec[ci].cbegin();
-        iend = dVec[ci].cend();
     }
 
-    matrixElement<ValueT> next() override
+    MatrixElement<ValueT> next() override
     {
-        matrixElement<ValueT> tp{key_computer.row(cptr->first),
+        if (ci >= bucketCount) {
+            return {};
+        }
+        MatrixElement<ValueT> tp{key_computer.row(cptr->first),
                                  key_computer.col(cptr->first),
                                  cptr->second};
         ++cptr;
         if (cptr == iend) {
-            ++ci;
-            if (ci < (1 << K)) {
-                while (dVec[ci].empty()) {
-                    ++ci;
-                    if (ci >= (1 << K)) {
-                        --ci;
-                        break;
-                    }
-                }
+            ci = nextBucket(ci);
+            if (ci < bucketCount) {
                 cptr = dVec[ci].cbegin();
                 iend = dVec[ci].cend();
+            } else {
+                cptr = {};
+                iend = {};
             }
         }
         return tp;
     }
 
-    bool moreData() override { return (ci < (1 << K)); }
+    bool moreData() override { return (ci < bucketCount) && (cptr != iend); }
     /** @brief check if the sparse array is sorted
     @return bool indicating sorted status
     */
@@ -318,49 +352,40 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
     }
 
   protected:
-    class matrixIteratorSM {
+    /// Iterator over entries of the blocked sparse matrix.
+    class MatrixIteratorSM {
       public:
-        explicit matrixIteratorSM(const matrixDataSparseSMB<K, X, ValueT, M>* matrixData,
-                                  index_t start = 0): mDS(matrixData)
+        /// Construct an iterator for the supplied matrix at the given entry index.
+        explicit MatrixIteratorSM(const MatrixDataSparseSMB<K, X, ValueT, M>* MatrixData,
+                                  index_t start = 0): mDS(MatrixData)
         {
             if (start == 0) {
-                ci = 0;
-                while (mDS->dVec[ci].empty()) {
-                    ++ci;
-                    if (ci == (1 << K)) {
-                        --ci;
-                        break;
-                    }
-                }
-                cptr = mDS->dVec[ci].cbegin();
-                iend = mDS->dVec[ci].cend();
-            } else if (start == mDS->size()) {
-                ci = static_cast<count_t>(mDS->dVec.size() - 1);
-                while (mDS->dVec[ci].size() == 0) {
-                    --ci;
-                    if (ci < 0) {
-                        // if everything is empty just go back to the last one
-                        ci = static_cast<count_t>(mDS->dVec.size() - 1);
-                    }
+                ci = mDS->findNextNonEmptyBucket(0);
+                if (ci == bucketCount) {
+                    ci = bucketCount - 1;
                     cptr = mDS->dVec[ci].cend();
                     iend = mDS->dVec[ci].cend();
+                } else {
+                    cptr = mDS->dVec[ci].cbegin();
+                    iend = mDS->dVec[ci].cend();
                 }
+            } else if (start == mDS->size()) {
+                ci = bucketCount - 1;
+                while ((ci > 0) && mDS->dVec[ci].empty()) {
+                    --ci;
+                }
+                cptr = mDS->dVec[ci].cend();
+                iend = mDS->dVec[ci].cend();
             }
         }
 
-        matrixIteratorSM& operator++()
+        /// Advance to the next stored entry.
+        MatrixIteratorSM& operator++()
         {
             ++cptr;
             if (cptr == iend) {
-                ++ci;
-                if (ci < (1 << K)) {
-                    while (mDS->dVec[ci].empty()) {
-                        ++ci;
-                        if (ci >= (1 << K)) {
-                            --ci;
-                            break;
-                        }
-                    }
+                ci = mDS->findNextNonEmptyBucket(ci + 1);
+                if (ci < bucketCount) {
                     cptr = mDS->dVec[ci].cbegin();
                     iend = mDS->dVec[ci].cend();
                 }
@@ -368,7 +393,8 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
             return *this;
         }
 
-        matrixElement<ValueT> operator*() const
+        /// Return the matrix element at the current iterator position.
+        MatrixElement<ValueT> operator*() const
         {
             return {mDS->key_computer.row(cptr->first),
                     mDS->key_computer.col(cptr->first),
@@ -376,10 +402,10 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
         }
 
       private:
-        const matrixDataSparseSMB<K, X, ValueT, M>* mDS = nullptr;
+        const MatrixDataSparseSMB<K, X, ValueT, M>* mDS = nullptr;
         cIterator cptr;  //!< ptr to the beginning of the sequence;
         cIterator iend;  //!< ptr to the end of the current sequence;
-        int ci = 0;  //!< indicator of which vector of the array we are sequencing on;
+        count_t ci = 0;  //!< indicator of which vector of the array we are sequencing on;
     };
 };
 
@@ -388,8 +414,8 @@ class matrixDataSparseSMB: public matrixData<ValueT> {
 necessary the vector contains a single 32 bit unsigned number composed by using col<<16+row to make
 the sorting faster when done
 */
-template<class X, class ValueT, sparse_ordering M>
-class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
+template<class X, class ValueT, SparseOrdering M>
+class MatrixDataSparseSMB<0, X, ValueT, M>: public MatrixData<ValueT> {
     static_assert(std::is_integral<X>::value, "class X must be of integral type");
     static_assert(std::is_unsigned<X>::value, "class X must be of an unsigned type");
 
@@ -399,7 +425,7 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
     count_t sortCount = 0;  //!< count of the last sort operation
     std::vector<pLoc> dVec;  //!< the vector of pairs containing the data
     cIterator cptr;  //!< ptr to the beginning of the sequence;
-    keyCompute<X, M>
+    KeyCompute<X, M>
         key_computer;  //!< object that generators the keys and extracts row and column information
 
   public:
@@ -407,7 +433,7 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
       the actual storage space used is approx 2x startCount due to expected unevenness in the array
     @param[in] startCount  the number of elements to reserve
     */
-    explicit matrixDataSparseSMB(index_t startCount = 1000) { dVec.reserve(startCount); }
+    explicit MatrixDataSparseSMB(index_t startCount = 1000) { dVec.reserve(startCount); }
     void clear() override { dVec.clear(); }
     void assign(index_t row, index_t col, ValueT num) override
     {
@@ -419,6 +445,7 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
      * @param[in] reserveSize the amount of space to reserve
      */
     void reserve(count_t reserveSize) override { dVec.reserve(reserveSize); }
+    /// Return the number of stored entries.
     count_t size() const override { return static_cast<count_t>(dVec.size()); }
     count_t capacity() const override { return static_cast<count_t>(dVec.capacity()); }
     /**
@@ -426,7 +453,9 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
      */
     void sortIndex()
     {
-        std::sort(dVec.begin(), dVec.end(), [](pLoc A, pLoc B) { return (A.first < B.first); });
+        std::stable_sort(dVec.begin(), dVec.end(), [](const pLoc& A, const pLoc& B) {
+            return (A.first < B.first);
+        });
     }
     /**
      * @brief sort the index based first on row number then row number
@@ -457,17 +486,19 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
         sortCount = size();
     }
 
-    matrixElement<ValueT> element(index_t N) const override
+    MatrixElement<ValueT> element(index_t N) const override
     {
         return {key_computer.row(dVec[N].first), key_computer.col(dVec[N].first), dVec[N].second};
     }
 
-    auto begin() const { return matrixIteratorSM(this, 0); }
-    auto end() const { return matrixIteratorSM(this, size()); }
+    /// Return an iterator to the first stored entry.
+    auto begin() const { return MatrixIteratorSM(this, 0); }
+    /// Return an iterator to the position after the last stored entry.
+    auto end() const { return MatrixIteratorSM(this, size()); }
     void start() override { cptr = dVec.cbegin(); }
-    matrixElement<ValueT> next() override
+    MatrixElement<ValueT> next() override
     {
-        matrixElement<ValueT> tp{key_computer.row(cptr->first),
+        MatrixElement<ValueT> tp{key_computer.row(cptr->first),
                                  key_computer.col(cptr->first),
                                  cptr->second};
         ++cptr;
@@ -502,10 +533,12 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
         }
         return ValueT(0);
     }
-    class matrixIteratorSM {
+    /// Iterator over entries of the single-block sparse matrix.
+    class MatrixIteratorSM {
       public:
-        explicit matrixIteratorSM(const matrixDataSparseSMB<0, X, ValueT, M>* matrixData,
-                                  index_t start = 0): mDS(matrixData)
+        /// Construct an iterator at the specified entry index.
+        explicit MatrixIteratorSM(const MatrixDataSparseSMB<0, X, ValueT, M>* MatrixData,
+                                  index_t start = 0): mDS(MatrixData)
         {
             if (start == 0) {
                 cptr = mDS->dVec.cbegin();
@@ -516,8 +549,10 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
             }
         }
 
-        matrixIteratorSM& operator++() { ++cptr; }
-        virtual matrixElement<ValueT> operator*() const override
+        /// Advance to the next stored entry.
+        MatrixIteratorSM& operator++() { ++cptr; }
+        /// Return the matrix element at the current iterator position.
+        virtual MatrixElement<ValueT> operator*() const override
         {
             return {mDS->key_computer.row(cptr->first),
                     mDS->key_computer.col(cptr->first),
@@ -525,7 +560,7 @@ class matrixDataSparseSMB<0, X, ValueT, M>: public matrixData<ValueT> {
         }
 
       private:
-        const matrixDataSparseSMB<0, X, ValueT, M>* mDS = nullptr;
+        const MatrixDataSparseSMB<0, X, ValueT, M>* mDS = nullptr;
         cIterator cptr;  //!< ptr to the beginning of the sequence;
     };
 };
@@ -537,8 +572,8 @@ allowing support for up to 2^32-2 rows and columns to make the sorting faster wh
 parameter K indicates that the structure should use 2^K vectors for data storage the space allocated
 is approximately 2x that used in the single column structure
 */
-template<class X, class ValueT, sparse_ordering M>
-class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
+template<class X, class ValueT, SparseOrdering M>
+class MatrixDataSparseSMB<1, X, ValueT, M>: public MatrixData<ValueT> {
     static_assert(std::is_integral<X>::value, "class X must be of integral type");
     static_assert(std::is_unsigned<X>::value, "class X must be of an unsigned type");
     using pLoc = std::pair<X, ValueT>;
@@ -552,16 +587,16 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
     cIterator cptr;  //!< iterator to the beginning of the sequence;
     cIterator iend;  //!< iterator to the end of the current sequence;
 
-    keyCompute<X, M>
+    KeyCompute<X, M>
         key_computer;  //!< object that generators the keys and extracts row and column information
-    blockCompute<1, M> block_computer;  //!< object that generators the appropriate block to use
+    BlockCompute<1, M> block_computer;  //!< object that generators the appropriate block to use
 
   public:
     /** @brief constructor
       the actual storage space used is approx 2x startCount due to expected unevenness in the array
     @param[in] startCount  the number of elements to reserve
     */
-    explicit matrixDataSparseSMB(index_t startCount = 1000)
+    explicit MatrixDataSparseSMB(index_t startCount = 1000)
     {
         dVec[0].reserve(startCount);
         dVec[1].reserve(startCount);
@@ -584,6 +619,7 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         dVec[0].reserve(reserveSize);
         dVec[1].reserve(reserveSize);
     }
+    /// Return the total number of entries in the two storage blocks.
     count_t size() const override { return static_cast<count_t>(dVec[0].size() + dVec[1].size()); }
 
     virtual void limitUpdate(index_t newRowLimit, index_t newColLimit) override
@@ -603,8 +639,8 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         // std::sort(dVec.begin(), dVec.end(), compareLocSM);
         auto fp = [](const pLoc& A, const pLoc& B) { return (A.first < B.first); };
 
-        std::sort(dVec[0].begin(), dVec[0].end(), fp);
-        std::sort(dVec[1].begin(), dVec[1].end(), fp);
+        std::stable_sort(dVec[0].begin(), dVec[0].end(), fp);
+        std::stable_sort(dVec[1].begin(), dVec[1].end(), fp);
         sortCount = size();
     }
 
@@ -636,9 +672,9 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         sortCount = size();
     }
 
-    virtual matrixElement<ValueT> element(index_t N) const override
+    virtual MatrixElement<ValueT> element(index_t N) const override
     {
-        matrixElement<ValueT> ret;
+        MatrixElement<ValueT> ret;
         auto dvs = static_cast<index_t>(dVec[0].size());
         ret.row = static_cast<index_t>(
             key_computer.row((N >= dvs) ? dVec[1][N - dvs].first : dVec[0][N].first));
@@ -648,8 +684,10 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         return ret;
     }
 
-    auto begin() const { return matrixIteratorSM(this, 0); }
-    auto end() const { return matrixIteratorSM(this, size()); }
+    /// Return an iterator to the first stored entry.
+    auto begin() const { return MatrixIteratorSM(this, 0); }
+    /// Return an iterator to the position after the last stored entry.
+    auto end() const { return MatrixIteratorSM(this, size()); }
     void start() override
     {
         cptr = dVec[0].cbegin();
@@ -657,9 +695,9 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         ci = 0;
     }
 
-    matrixElement<ValueT> next() override
+    MatrixElement<ValueT> next() override
     {
-        matrixElement<ValueT> tp{key_computer.row(cptr->first),
+        MatrixElement<ValueT> tp{key_computer.row(cptr->first),
                                  key_computer.col(cptr->first),
                                  cptr->second};
         ++cptr;
@@ -704,10 +742,12 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
     }
 
   protected:
-    class matrixIteratorSM {
+    /// Iterator over entries of the two-block sparse matrix.
+    class MatrixIteratorSM {
       public:
-        explicit matrixIteratorSM(const matrixDataSparseSMB<1, X, ValueT, M>* matrixData,
-                                  index_t start = 0): mDS(matrixData)
+        /// Construct an iterator starting at the specified entry index.
+        explicit MatrixIteratorSM(const MatrixDataSparseSMB<1, X, ValueT, M>* MatrixData,
+                                  index_t start = 0): mDS(MatrixData)
         {
             if (start == 0) {
                 ci = 0;
@@ -721,7 +761,8 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
             }
         }
 
-        matrixIteratorSM& operator++()
+        /// Advance to the next stored entry.
+        MatrixIteratorSM& operator++()
         {
             ++cptr;
             if (cptr == iend) {
@@ -734,7 +775,8 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
             return &this;
         }
 
-        virtual matrixElement<ValueT> operator*() const override
+        /// Return the matrix element at the current iterator position.
+        virtual MatrixElement<ValueT> operator*() const override
         {
             return {mDS->key_computer.row(cptr->first),
                     mDS->key_computer.col(cptr->first),
@@ -742,7 +784,7 @@ class matrixDataSparseSMB<1, X, ValueT, M>: public matrixData<ValueT> {
         }
 
       private:
-        const matrixDataSparseSMB<1, X, ValueT, M>* mDS = nullptr;
+        const MatrixDataSparseSMB<1, X, ValueT, M>* mDS = nullptr;
         cIterator cptr;  //!< ptr to the beginning of the sequence;
         cIterator iend;  //!< ptr to the end of the current sequence;
         int ci = 0;  //!< indicator of which vector of the array we are sequencing on;

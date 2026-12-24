@@ -11,9 +11,9 @@
 set(solver_headers
     solverInterface.h
     sundialsInterface.h
-    sundialsMatrixData.h
+    SundialsMatrixData.h
     basicOdeSolver.h
-    solverMode.hpp
+    SolverMode.hpp
     cvodeInterface.h
     arkodeInterface.h
     solver_definitions.hpp
@@ -23,7 +23,7 @@ set(solver_headers
 set(solver_sources
     ${solver_headers}
     solverInterface.cpp
-    sundialsMatrixData.cpp
+    SundialsMatrixData.cpp
     sundialsMatrixDataDense.cpp
     sundialsMatrixDataSparseRow.cpp
     sundialsMatrixDataSparseColumn.cpp
@@ -31,7 +31,6 @@ set(solver_sources
     basicOdeSolver.cpp
     cvodeInterface.cpp
     arkodeInterface.cpp
-    solverMode.cpp
 )
 
 add_library(solvers STATIC ${solver_sources} ${solver_headers})

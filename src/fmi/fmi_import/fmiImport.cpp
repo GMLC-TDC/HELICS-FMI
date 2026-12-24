@@ -17,10 +17,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
 #include <cstdio>
+#include <format>
 #include <iostream>
 #include <map>
 #include <memory>
-#include <sstream>
+#include <print>
 #include <string>
 #include <utility>
 
@@ -460,7 +461,8 @@ void FmiLogger::logMessage(std::string_view category, std::string_view message) 
     if (loggerCallback) {
         loggerCallback(category, message);
     } else {
-        std::cout << message << std::endl;
+        std::println(std::cout, "{}", message);
+        std::cout.flush();
     }
 }
 
@@ -481,19 +483,25 @@ void loggerFunc(fmi2ComponentEnvironment compEnv,
                 ...)
 {
     std::string temp;
-    temp.resize(cStringBufferSize);
+    temp.reserve(cStringBufferSize);
     va_list arglist;
     va_start(arglist, message);
-    auto stringSize = vsnprintf(temp.data(), cStringBufferSize, message, arglist);
+    temp.resize_and_overwrite(cStringBufferSize, [&](char* buffer, std::size_t size) {
+        const int written = vsnprintf(buffer, size, message, arglist);
+        if (written < 0) {
+            return std::size_t{0};
+        }
+        return std::min(static_cast<std::size_t>(written), size - 1);
+    });
     va_end(arglist);
-    temp.resize(std::min(static_cast<std::size_t>(stringSize), cStringBufferSize));
 
     auto* logger = reinterpret_cast<FmiLogger*>(compEnv);
+    const auto logMessage =
+        std::format("{}({}):{}", instanceName, std::to_underlying(status), temp);
     if (logger != nullptr && logger->check()) {
-        std::stringstream logstream;
-        logstream << instanceName << "(" << status << "):" << temp;
-        logger->logMessage(category, logstream.str());
+        logger->logMessage(category, logMessage);
     } else {
-        std::cout << instanceName << "(" << status << "):" << temp << std::endl;
+        std::println(std::cout, "{}", logMessage);
+        std::cout.flush();
     }
 }

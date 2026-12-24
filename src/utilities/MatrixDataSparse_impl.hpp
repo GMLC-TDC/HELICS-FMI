@@ -1,29 +1,22 @@
 /*
- * LLNS Copyright Start
- * Copyright (c) 2017, Lawrence Livermore National Security
- * This work was performed under the auspices of the U.S. Department
- * of Energy by Lawrence Livermore National Laboratory in part under
- * Contract W-7405-Eng-48 and in part under Contract DE-AC52-07NA27344.
- * Produced at the Lawrence Livermore National Laboratory.
- * All rights reserved.
- * For details, see the LICENSE file.
- * LLNS Copyright End
+ * Copyright (c) 2014-2026, Lawrence Livermore National Security
+ * See the top-level NOTICE for additional details. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #pragma once
 
-#include "matrixDataSparse.hpp"
-
+#include "MatrixDataSparse.hpp"
 #include <algorithm>
 #include <vector>
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::assign(index_t row, index_t col, ValueT num)
+void MatrixDataSparse<ValueT>::assign(index_t row, index_t col, ValueT num)
 {
     assert(row != kNullLocation);
     assert(col != kNullLocation);
-    assert(row < matrixData<ValueT>::rowLimit());
-    assert(col < matrixData<ValueT>::colLimit());
+    assert(row < MatrixData<ValueT>::rowLimit());
+    assert(col < MatrixData<ValueT>::colLimit());
     // assert (std::isfinite (num));
     assert(static_cast<int>(row) >= 0);
     assert(static_cast<int>(col) >= 0);
@@ -33,27 +26,27 @@ void matrixDataSparse<ValueT>::assign(index_t row, index_t col, ValueT num)
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::sortIndex(sparse_ordering ordering)
+void MatrixDataSparse<ValueT>::sortIndex(SparseOrdering ordering)
 {
     switch (ordering) {
-        case sparse_ordering::column_ordered:
-            std::sort(data_.begin(), data_.end(), compareCol<ValueT>);
+        case SparseOrdering::COLUMN_ORDERED:
+            std::stable_sort(data_.begin(), data_.end(), compareCol<ValueT>);
             break;
-        case sparse_ordering::row_ordered:
-            std::sort(data_.begin(), data_.end(), compareRow<ValueT>);
+        case SparseOrdering::ROW_ORDERED:
+            std::stable_sort(data_.begin(), data_.end(), compareRow<ValueT>);
             break;
     }
     sortCount_ = static_cast<count_t>(data_.size());
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::compact()
+void MatrixDataSparse<ValueT>::compact()
 {
     if (data_.empty()) {
         return;
     }
     if (!isSorted()) {
-        sortIndex(sparse_ordering::column_ordered);
+        sortIndex(SparseOrdering::COLUMN_ORDERED);
     }
 
     auto currentDataLocation = data_.begin();
@@ -79,10 +72,10 @@ void matrixDataSparse<ValueT>::compact()
 }
 
 template<typename ValueT>
-std::vector<count_t> matrixDataSparse<ValueT>::columnCount()
+std::vector<count_t> MatrixDataSparse<ValueT>::columnCount()
 {
     if (!isSorted()) {
-        sortIndex(sparse_ordering::column_ordered);
+        sortIndex(SparseOrdering::COLUMN_ORDERED);
     }
     auto dataEnd = data_.end();
     std::vector<count_t> colCount((*(dataEnd - 1)).row, 0);
@@ -102,12 +95,12 @@ std::vector<count_t> matrixDataSparse<ValueT>::columnCount()
 }
 
 template<typename ValueT>
-ValueT matrixDataSparse<ValueT>::at(index_t rowN, index_t colN) const
+ValueT MatrixDataSparse<ValueT>::at(index_t rowN, index_t colN) const
 {
     if (isSorted()) {
         auto res = std::lower_bound(data_.begin(),
                                     data_.end(),
-                                    matrixElement<ValueT>{rowN, colN, ValueT{0}},
+                                    MatrixElement<ValueT>{rowN, colN, ValueT{0}},
                                     compareCol<ValueT>);
         if (res == data_.end()) {
             return ValueT{0};
@@ -126,7 +119,7 @@ ValueT matrixDataSparse<ValueT>::at(index_t rowN, index_t colN) const
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::scale(ValueT factor, index_t startIndex, count_t count)
+void MatrixDataSparse<ValueT>::scale(ValueT factor, index_t startIndex, count_t count)
 {
     if (startIndex >= static_cast<index_t>(data_.size())) {
         return;
@@ -143,7 +136,7 @@ void matrixDataSparse<ValueT>::scale(ValueT factor, index_t startIndex, count_t 
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::copyReplicate(const matrixDataSparse<ValueT>& a2,
+void MatrixDataSparse<ValueT>::copyReplicate(const MatrixDataSparse<ValueT>& a2,
                                              index_t origCol,
                                              std::vector<index_t> newIndices,
                                              std::vector<ValueT> mult)
@@ -160,14 +153,14 @@ void matrixDataSparse<ValueT>::copyReplicate(const matrixDataSparse<ValueT>& a2,
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::filter(index_t rowTest)
+void MatrixDataSparse<ValueT>::filter(index_t rowTest)
 {
     auto rem =
         std::remove_if(data_.begin(),
                        data_.end(),
                        [rowTest,
-                        clim = matrixData<ValueT>::colLimit(),
-                        rlim = matrixData<ValueT>::rowLimit()](const matrixElement<ValueT>& el) {
+                        clim = MatrixData<ValueT>::colLimit(),
+                        rlim = MatrixData<ValueT>::rowLimit()](const MatrixElement<ValueT>& el) {
                            return ((el.row == rowTest) || (el.row >= rlim) || (el.col >= clim));
                        });
 
@@ -175,7 +168,7 @@ void matrixDataSparse<ValueT>::filter(index_t rowTest)
 }
 
 template<typename ValueT>
-void matrixDataSparse<ValueT>::cascade(matrixDataSparse<ValueT>& a2, index_t elementIndex)
+void MatrixDataSparse<ValueT>::cascade(MatrixDataSparse<ValueT>& a2, index_t elementIndex)
 {
     auto term = data_.size();
     size_t nn = 0;
@@ -208,9 +201,9 @@ void matrixDataSparse<ValueT>::cascade(matrixDataSparse<ValueT>& a2, index_t ele
 }
 
 template<typename ValueT>
-std::vector<ValueT> matrixDataSparse<ValueT>::vectorMult(std::vector<ValueT> V)
+std::vector<ValueT> MatrixDataSparse<ValueT>::vectorMult(std::vector<ValueT> V)
 {
-    sortIndex(sparse_ordering::row_ordered);
+    sortIndex(SparseOrdering::ROW_ORDERED);
     auto maxRow = data_.back().row;
     std::vector<ValueT> out(maxRow, 0);
     auto res = data_.begin();
@@ -225,11 +218,11 @@ std::vector<ValueT> matrixDataSparse<ValueT>::vectorMult(std::vector<ValueT> V)
 }
 
 template<class ValueT>
-std::vector<index_t> findMissing(matrixDataSparse<ValueT>& md)
+std::vector<index_t> findMissing(MatrixDataSparse<ValueT>& md)
 {
     std::vector<index_t> missing;
     md.compact();
-    md.sortIndex(sparse_ordering::row_ordered);
+    md.sortIndex(SparseOrdering::ROW_ORDERED);
     index_t pp = 0;
     for (index_t kk = 0; kk < md.rowLimit(); ++kk) {
         bool good = false;
@@ -258,20 +251,24 @@ std::vector<index_t> findMissing(matrixDataSparse<ValueT>& md)
 }
 
 template<class ValueT>
-std::vector<std::vector<index_t>> findRank(matrixDataSparse<ValueT>& md)
+std::vector<std::vector<index_t>> findRank(MatrixDataSparse<ValueT>& md)
 {
     std::vector<index_t> vr, vt;
     std::vector<ValueT> vq, vtq;
     std::vector<std::vector<index_t>> mrows;
-    md.sortIndex(sparse_ordering::column_ordered);
+    const auto rowLimit = md.rowLimit();
+    if (rowLimit <= 1) {
+        return mrows;
+    }
+    md.sortIndex(SparseOrdering::COLUMN_ORDERED);
     md.compact();
-    md.sortIndex(sparse_ordering::row_ordered);
+    md.sortIndex(SparseOrdering::ROW_ORDERED);
     ValueT factor{0};
     index_t pp{0};
     index_t qq{0};
     auto mp = md.size();
     bool good = false;
-    for (index_t kk = 0; kk < md.rowLimit() - 1; ++kk) {
+    for (index_t kk = 0; kk + 1 < rowLimit; ++kk) {
         vr.clear();
         vq.clear();
         auto element = md.element(pp);
@@ -282,7 +279,7 @@ std::vector<std::vector<index_t>> findRank(matrixDataSparse<ValueT>& md)
             element = md.element(pp);
         }
         qq = pp;
-        for (index_t nn = kk + 1; nn < md.rowLimit(); ++nn) {
+        for (index_t nn = kk + 1; nn < rowLimit; ++nn) {
             vt.clear();
             vtq.clear();
             good = false;
