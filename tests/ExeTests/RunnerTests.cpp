@@ -5,6 +5,7 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "helics/application_api/Federate.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
@@ -16,8 +17,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 // using ::testing::HasSubstr;
 
-static const std::string bballFile = std::string(FMI_REFERENCE_DIR) + "BouncingBall.fmu";
-static const std::string ftFile = std::string(FMI_REFERENCE_DIR) + "Feedthrough.fmu";
+static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
+static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 
 using helicsfmi::FmiRunner;
 

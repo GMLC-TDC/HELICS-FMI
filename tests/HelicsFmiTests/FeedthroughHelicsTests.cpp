@@ -6,16 +6,19 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
 #include "FmiCoSimFederate.hpp"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/helicsTypes.hpp"
 #include "helics/application_api/queryFunctions.hpp"
+#include "helics/core/CoreTypes.hpp"
 
 #include "gtest/gtest.h"
+#include <cstdint>
 #include <filesystem>
 #include <future>
 #include <memory>
-#include <string>
 
-static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + "Feedthrough.fmu";
+static constexpr char inputFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 
 using helicsfmi::CoSimFederate;
 
@@ -181,7 +184,7 @@ TEST(feedthrough, pubTypes)
 
     EXPECT_EQ(sub1.getPublicationType(), helics::typeNameString<double>());
     EXPECT_EQ(sub2.getPublicationType(), helics::typeNameString<double>());
-    EXPECT_EQ(sub3.getPublicationType(), helics::typeNameString<int64_t>());
+    EXPECT_EQ(sub3.getPublicationType(), helics::typeNameString<std::int64_t>());
     EXPECT_EQ(sub4.getPublicationType(), helics::typeNameString<bool>());
 
     vFed.enterExecutingMode();

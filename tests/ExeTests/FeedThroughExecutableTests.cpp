@@ -4,9 +4,11 @@ Battelle Memorial Institute; Lawrence Livermore National Security, LLC; Alliance
 for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
+#include "helics/application_api/Federate.hpp"
+#include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/ValueFederate.hpp"
-#include "helics/application_api/helicsTypes.hpp"
 #include "helics/application_api/queryFunctions.hpp"
+#include "helics/core/CoreTypes.hpp"
 #include "helicsFmiRunner.hpp"
 
 #include "gtest/gtest.h"
@@ -16,8 +18,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <string>
 #include <thread>
 
-static const std::string fmuName = "Feedthrough";
-static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + fmuName + ".fmu";
+static constexpr char inputFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 
 using helicsfmi::FmiRunner;
 
@@ -147,7 +148,7 @@ TEST(feedthrough, CmdLineConnections)
         pub4.publish(true);
     }
     catch (...) {
-        std::cout << res << std::endl;
+        std::cout << res << '\n';
         ADD_FAILURE() << "Got error in publish";
     }
 
@@ -235,7 +236,7 @@ TEST_P(ConnectionFileTests, connections)
         pub4.publish(true);
     }
     catch (...) {
-        std::cout << res << std::endl;
+        std::cout << res << '\n';
         ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();
@@ -288,7 +289,7 @@ TEST(feedthrough, connnectionInFmuFile)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 6U) << qres[0] << std::endl;
+    EXPECT_EQ(qres.size(), 6U);
     if (qres.size() != 6U) {
         vFed.finalize();
         result.get();
@@ -318,7 +319,7 @@ TEST(feedthrough, connnectionInFmuFile)
     }
     catch (...) {
         auto res2 = vFed.query("broker", "status");
-        std::cout << res << "\n--------------\n" << res << std::endl;
+        std::cout << res << "\n--------------\n" << res2 << '\n';
         ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();

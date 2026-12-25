@@ -7,7 +7,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "exeTestHelper.h"
 #include "helics-fmi/helics-fmi-config.h"
-#include "helics/application_api/BrokerApp.hpp"
+#include "helics/application_api/Federate.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 
@@ -20,8 +20,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 using ::testing::HasSubstr;
 
-static const std::string bballFile = std::string(FMI_REFERENCE_DIR) + "BouncingBall.fmu";
-static const std::string ftFile = std::string(FMI_REFERENCE_DIR) + "Feedthrough.fmu";
+static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
+static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 TEST(exeTests, version)
 {
     const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");
@@ -99,7 +99,7 @@ TEST(exeTests, dualFedAsyncZMQ)
     EXPECT_NE(val, -20.0);
     EXPECT_NE(val2, -20.0);
     vFed.finalize();
-    auto str = out.get();
+    static_cast<void>(out.get());
 }
 
 TEST(exeTests, singleFedLoggingInterfaces)
