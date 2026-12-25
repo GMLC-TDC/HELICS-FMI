@@ -46,8 +46,8 @@ add_dependencies(
 )
 set_target_properties(helics_fmi_reference_fmus PROPERTIES FOLDER "FMUs")
 
-# Reference-FMUs selects a single FMI version globally and reuses target names.
-# Configure FMI 3 in a separate build tree so both versions can be tested together.
+# Reference-FMUs selects a single FMI version globally and reuses target names. Configure FMI 3 in a
+# separate build tree so both versions can be tested together.
 include(ExternalProject)
 set(FMI3_REFERENCE_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/fmi3-reference")
 set(fmi3_reference_c_flags "${CMAKE_C_FLAGS}")
@@ -80,7 +80,7 @@ if(CMAKE_OSX_ARCHITECTURES)
     string(REPLACE ";" "|" fmi3_osx_architectures "${CMAKE_OSX_ARCHITECTURES}")
     list(APPEND fmi3_reference_args "-DCMAKE_OSX_ARCHITECTURES:STRING=${fmi3_osx_architectures}")
 endif()
-ExternalProject_Add(
+externalproject_add(
     helics_fmi_reference_fmus3
     SOURCE_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/reference"
     BINARY_DIR "${FMI3_REFERENCE_BUILD_DIR}"

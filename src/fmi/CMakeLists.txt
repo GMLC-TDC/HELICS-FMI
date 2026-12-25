@@ -22,10 +22,15 @@ set(fmiImport_sources
     fmi_import/fmiLibraryManager.cpp
 )
 
-set(fmiImport_headers fmi_import/fmiInfo.h fmi_import/fmiImport.h fmi_import/fmiObjects.h
-                      fmi_import/fmi3Binary.h fmi_import/fmi3CoSimulation.h
-                      fmi_import/fmi3ModelDescription.h
-                      fmi_import/fmiEnumDefinitions.h fmi_import/fmiLibraryManager.h
+set(fmiImport_headers
+    fmi_import/fmiInfo.h
+    fmi_import/fmiImport.h
+    fmi_import/fmiObjects.h
+    fmi_import/fmi3Binary.h
+    fmi_import/fmi3CoSimulation.h
+    fmi_import/fmi3ModelDescription.h
+    fmi_import/fmiEnumDefinitions.h
+    fmi_import/fmiLibraryManager.h
 )
 
 if(UNIX)
