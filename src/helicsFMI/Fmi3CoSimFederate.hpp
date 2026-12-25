@@ -20,7 +20,7 @@ namespace helicsfmi {
 class Fmi3CoSimFederate {
   public:
     Fmi3CoSimFederate(std::string_view name,
-                      std::unique_ptr<fmi3::CoSimulation> instance,
+                      std::unique_ptr<fmi3::CoSimulation> fmu,
                       const helics::FederateInfo& info);
     void configure(helics::Time step,
                    const std::vector<std::string>& selectedInputs = {},

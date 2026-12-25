@@ -5,9 +5,11 @@ for Sustainable Energy, LLC. See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "Fmi3CoSimFederate.hpp"
+#include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
+#include "helics/core/CoreTypes.hpp"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
@@ -15,10 +17,12 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <filesystem>
 #include <future>
 #include <memory>
+#include <string>
+#include <utility>
 
 TEST(fmi3Helics, feedthroughExchangesValuesAtGrantedTimes)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto fmu = std::filesystem::path(FMI3_REFERENCE_DIR) / "Feedthrough.fmu";
     ASSERT_EQ(utilities::unzip(fmu.string(), directory.path().string()), 0);
     auto instance = std::make_unique<fmi3::CoSimulation>(directory.path(), "feedthrough");

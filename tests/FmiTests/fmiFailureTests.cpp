@@ -5,8 +5,9 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi/fmi_import/fmiImport.h"
-#include "fmi/fmi_import/fmiObjects.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
@@ -16,13 +17,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <string>
 #include <string_view>
 
-static const std::string inputDir = std::string(FMI_REFERENCE_DIR) + "/";
+static constexpr std::string_view inputDir = FMI_REFERENCE_DIR;
 
 TEST(invalidFMU, nonExistingFile)
 {
     FmiLibrary fmi;
     bool res{true};
-    EXPECT_NO_THROW(res = fmi.loadFMU(inputDir + "nonExistingFmu.fmu"));
+    EXPECT_NO_THROW(res = fmi.loadFMU(std::string(inputDir) + "/nonExistingFmu.fmu"));
     EXPECT_FALSE(res);
     EXPECT_FALSE(fmi.isXmlLoaded());
     EXPECT_FALSE(fmi.isSoLoaded());
@@ -34,7 +35,7 @@ TEST(invalidFMU, invalidZip)
 {
     FmiLibrary fmi;
     bool res{true};
-    EXPECT_NO_THROW(res = fmi.loadFMU(inputDir + "dummy.fmu"));
+    EXPECT_NO_THROW(res = fmi.loadFMU(std::string(inputDir) + "/dummy.fmu"));
     EXPECT_FALSE(res);
     EXPECT_FALSE(fmi.isXmlLoaded());
     EXPECT_FALSE(fmi.isSoLoaded());
@@ -46,7 +47,7 @@ TEST(invalidFMU, invalidFMU)
 {
     FmiLibrary fmi;
     bool res{true};
-    EXPECT_NO_THROW(res = fmi.loadFMU(inputDir + "validZip.fmu"));
+    EXPECT_NO_THROW(res = fmi.loadFMU(std::string(inputDir) + "/validZip.fmu"));
     EXPECT_FALSE(res);
     EXPECT_FALSE(fmi.isXmlLoaded());
     EXPECT_FALSE(fmi.isSoLoaded());
@@ -56,7 +57,7 @@ TEST(invalidFMU, invalidFMU)
 
 TEST(invalidFMU, missingSO)
 {
-    TemporaryFmuDirectory extraction;
+    const TemporaryFmuDirectory extraction;
     FmiLibrary fmi;
     bool res{true};
     EXPECT_NO_THROW(res = fmi.loadFMU((std::filesystem::path(TEST_DIR) / "missingSO.fmu").string(),
@@ -85,7 +86,7 @@ TEST(invalidFMU, versionDispatchRejectsNonFmi2Descriptions)
     EXPECT_EQ(info.getCounts(fmiVariableType::any), 0);
     EXPECT_FALSE(info.checkFlag(coSimulationCapable));
 
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto description = directory.path() / "modelDescription.xml";
     const auto writeDescription = [&](const std::string& text) {
         std::ofstream file(description);
@@ -107,7 +108,7 @@ TEST(invalidFMU, versionDispatchRejectsNonFmi2Descriptions)
 
 TEST(invalidFMU, failedVersionReloadCannotUsePreviousFmi2Description)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto reference =
         std::filesystem::path(TEST_DIR) / "../../ThirdParty/reference/Feedthrough";
     const auto description = directory.path() / "modelDescription.xml";
@@ -140,8 +141,8 @@ TEST(invalidFMU, failedVersionReloadCannotUsePreviousFmi2Description)
 
 TEST(invalidFMU, fmi3DescriptionInArchiveIsRejectedBeforeLoadingBinary)
 {
-    TemporaryFmuDirectory directory;
-    TemporaryFmuDirectory extraction;
+    const TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory extraction;
     const auto description = directory.path() / "modelDescription.xml";
     const auto archive = directory.path() / "fmi3.fmu";
     const auto reference =
@@ -164,7 +165,7 @@ TEST(invalidFMU, realFmi3ReferenceArchiveIsRejectedBeforeLoadingBinary)
 {
     const auto referenceFmu = std::filesystem::path(FMI3_REFERENCE_DIR) / "Feedthrough.fmu";
     ASSERT_TRUE(std::filesystem::is_regular_file(referenceFmu));
-    TemporaryFmuDirectory extraction;
+    const TemporaryFmuDirectory extraction;
     FmiLibrary fmi;
     EXPECT_FALSE(fmi.loadFMU(referenceFmu.string(), extraction.path().string()));
     EXPECT_EQ(fmi.getErrorCode(), FmiInfo::unsupportedVersion);

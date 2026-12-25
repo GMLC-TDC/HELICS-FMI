@@ -6,13 +6,23 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "fmi3CoSimulation.h"
 
+#include "fmi3FunctionTypes.h"
+#include "fmi3ModelDescription.h"
+#include "fmi3PlatformTypes.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
+#include <variant>
 
 namespace fmi3 {
 namespace {
@@ -41,9 +51,8 @@ CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::st
     if (info == nullptr) {
         throw std::runtime_error("FMU does not provide FMI 3 co-simulation");
     }
-    if (std::any_of(model.variables.begin(), model.variables.end(), [](const auto& variable) {
-            return variable.type == "Clock";
-        })) {
+    if (std::ranges::any_of(model.variables,
+                            [](const auto& variable) { return variable.type == "Clock"; })) {
         throw std::runtime_error("FMI 3 co-simulation with clocks is not supported");
     }
     variableStep = capability(*info, "canHandleVariableCommunicationStepSize");
@@ -86,11 +95,13 @@ CoSimulation::~CoSimulation()
             }
         }
         catch (...) {
+            std::fputs("Failed to terminate FMI 3 instance\n", stderr);
         }
         try {
             binary.function<fmi3FreeInstanceTYPE>("fmi3FreeInstance")(instance);
         }
         catch (...) {
+            std::fputs("Failed to free FMI 3 instance\n", stderr);
         }
     }
 }
@@ -172,7 +183,7 @@ StepResult CoSimulation::step(double current, double stepSize)
         state = State::error;
         throw std::runtime_error("FMI 3 FMU requested event handling without event mode");
     }
-    return {currentTime, terminateRequested};
+    return {.time = currentTime, .terminateRequested = terminateRequested};
 }
 
 bool CoSimulation::supportsVariable(const Variable& variable)
@@ -260,14 +271,14 @@ void CoSimulation::set(const Variable& variable, const Value& value)
         check(binary.function<fmi3Set##NAME##TYPE>(                                                \
                   "fmi3Set" #NAME)(instance, &ref, 1, &converted, 1),                              \
               "fmi3Set" #NAME);                                                                    \
-    } else
+    }
 #define FMI3_SET_INT(NAME, CTYPE)                                                                  \
     if (variable.type == #NAME) {                                                                  \
         const auto converted = integerValue<CTYPE>(value);                                         \
         check(binary.function<fmi3Set##NAME##TYPE>(                                                \
                   "fmi3Set" #NAME)(instance, &ref, 1, &converted, 1),                              \
               "fmi3Set" #NAME);                                                                    \
-    } else
+    }
     FMI3_SET_FLOAT(Float32, fmi3Float32)
     FMI3_SET_FLOAT(Float64, fmi3Float64)
     FMI3_SET_INT(Int8, fmi3Int8)
@@ -289,7 +300,7 @@ void CoSimulation::set(const Variable& variable, const Value& value)
         check(binary.function<fmi3SetBooleanTYPE>(
                   "fmi3SetBoolean")(instance, &ref, 1, &converted, 1),
               "fmi3SetBoolean");
-    } else {
+    } else if (variable.type == "String") {
         const auto& string = std::get<std::string>(value);
         const fmi3String converted = string.c_str();
         check(binary.function<fmi3SetStringTYPE>("fmi3SetString")(instance, &ref, 1, &converted, 1),
@@ -352,15 +363,16 @@ void CoSimulation::logMessage(fmi3InstanceEnvironment environment,
         }
     }
     catch (...) {
+        std::fputs("Failed to forward FMI 3 log message\n", stderr);
     }
 }
 
-void CoSimulation::intermediateUpdate(fmi3InstanceEnvironment,
-                                      fmi3Float64,
-                                      fmi3Boolean,
-                                      fmi3Boolean,
-                                      fmi3Boolean,
-                                      fmi3Boolean,
+void CoSimulation::intermediateUpdate(fmi3InstanceEnvironment /*environment*/,
+                                      fmi3Float64 /*time*/,
+                                      fmi3Boolean /*setRequested*/,
+                                      fmi3Boolean /*getAllowed*/,
+                                      fmi3Boolean /*stepFinished*/,
+                                      fmi3Boolean /*canReturnEarly*/,
                                       fmi3Boolean* earlyReturnRequested,
                                       fmi3Float64* earlyReturnTime) noexcept
 {

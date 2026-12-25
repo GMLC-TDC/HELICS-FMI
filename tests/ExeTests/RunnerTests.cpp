@@ -54,7 +54,7 @@ TEST(runnerTests, fmi3StepFailureReturnsError)
 
 TEST(runnerTests, mixedFmi2AndFmi3SystemFile)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto config = directory.path() / "mixed.json";
     const auto fmi2 =
         (std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").generic_string();

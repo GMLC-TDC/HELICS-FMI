@@ -5,14 +5,27 @@ for Sustainable Energy, LLC. See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "Fmi3CoSimFederate.hpp"
+#include "fmi/fmi_import/fmi3CoSimulation.h"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
+#include "fmi3FunctionTypes.h"
+
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/helicsTypes.hpp"
+#include "helics/core/CoreTypes.hpp"
+#include "helics/core/helicsTime.hpp"
+#include "helics/helics_enums.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace helicsfmi {
 namespace {
@@ -41,9 +54,12 @@ Fmi3CoSimFederate::Fmi3CoSimFederate(std::string_view name,
     }
     instance->setLogger(
         [this](fmi3Status status, std::string_view category, std::string_view text) {
-            const auto level = status >= fmi3Error ? HELICS_LOG_LEVEL_ERROR :
-                status == fmi3Warning              ? HELICS_LOG_LEVEL_WARNING :
-                                                     HELICS_LOG_LEVEL_DEBUG;
+            auto level = HELICS_LOG_LEVEL_DEBUG;
+            if (status >= fmi3Error) {
+                level = HELICS_LOG_LEVEL_ERROR;
+            } else if (status == fmi3Warning) {
+                level = HELICS_LOG_LEVEL_WARNING;
+            }
             fed.logMessage(level, std::string(category) + ": " + std::string(text));
         });
 }
@@ -68,15 +84,17 @@ void Fmi3CoSimFederate::configure(helics::Time step,
             return false;
         }
         if (input) {
-            inputs.push_back({&variable, helics::Input(&fed, variable.name, helicsType(variable))});
+            inputs.push_back({.variable = &variable,
+                              .input = helics::Input(&fed, variable.name, helicsType(variable))});
         } else {
             outputs.push_back(
-                {&variable, helics::Publication(&fed, variable.name, helicsType(variable))});
+                {.variable = &variable,
+                 .publication = helics::Publication(&fed, variable.name, helicsType(variable))});
         }
         return true;
     };
     const auto addSelected = [&](const std::vector<std::string>& names, bool input) {
-        const auto causality = input ? "input" : "output";
+        const auto* const causality = input ? "input" : "output";
         if (names.empty()) {
             for (const auto& variable : variables) {
                 if (variable.causality == causality) {
@@ -194,6 +212,7 @@ bool Fmi3CoSimFederate::run(helics::Time stop)
             fed.finalize();
         }
         catch (...) {
+            std::fputs("Failed to finalize FMI 3 federate after error\n", stderr);
         }
         return false;
     }

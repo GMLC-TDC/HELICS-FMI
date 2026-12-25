@@ -10,8 +10,10 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <pugixml.hpp>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
@@ -47,7 +49,7 @@ namespace {
                                                   "Binary",
                                                   "Enumeration",
                                                   "Clock"};
-        return std::find(std::begin(types), std::end(types), type) != std::end(types);
+        return std::ranges::find(types, type) != std::end(types);
     }
 }  // namespace
 
@@ -113,10 +115,10 @@ bool ModelDescription::load(const std::filesystem::path& file)
         var.variability = node.attribute("variability").value();
         var.declaredType = node.attribute("declaredType").value();
         var.unit = node.attribute("unit").value();
-        if (const auto start = node.attribute("start")) {
+        if (const auto start = node.attribute("start"); !start.empty()) {
             var.start = start.value();
         }
-        if (const auto derivative = node.attribute("derivative")) {
+        if (const auto derivative = node.attribute("derivative"); !derivative.empty()) {
             std::uint32_t value{};
             if (!parseUnsigned(derivative.value(), value)) {
                 return fail("Invalid derivative valueReference for " + var.name);
@@ -130,7 +132,7 @@ bool ModelDescription::load(const std::filesystem::path& file)
             if (static_cast<bool>(start) == static_cast<bool>(reference)) {
                 return fail("Dimension must specify exactly one start or valueReference");
             }
-            if (start) {
+            if (!start.empty()) {
                 std::uint64_t value{};
                 if (!parseUnsigned(start.value(), value)) {
                     return fail("Invalid dimension start");
@@ -153,7 +155,7 @@ bool ModelDescription::load(const std::filesystem::path& file)
         if (!parseUnsigned(node.attribute("valueReference").value(), entry.valueReference)) {
             return fail("Invalid ModelStructure valueReference");
         }
-        if (const auto dependencies = node.attribute("dependencies")) {
+        if (const auto dependencies = node.attribute("dependencies"); !dependencies.empty()) {
             entry.dependencies.emplace();
             std::istringstream values(dependencies.value());
             for (std::string token; values >> token;) {
@@ -178,9 +180,8 @@ const InterfaceInfo* ModelDescription::interfaceInfo(InterfaceType type) const
 
 const Variable* ModelDescription::findVariable(const std::string& name) const
 {
-    const auto found = std::find_if(variables.begin(), variables.end(), [&](const auto& var) {
-        return var.name == name;
-    });
+    const auto found =
+        std::ranges::find_if(variables, [&](const auto& var) { return var.name == name; });
     return found == variables.end() ? nullptr : &*found;
 }
 }  // namespace fmi3

@@ -8,14 +8,19 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi/fmi_import/fmi3Binary.h"
 #include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "fmi/fmi_import/fmi3ModelDescription.h"
+#include "fmi3FunctionTypes.h"
+#include "fmi3PlatformTypes.h"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
 #include "gtest/gtest.h"
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 void extractReference(const std::string& model, const std::filesystem::path& destination)
@@ -28,7 +33,7 @@ void extractReference(const std::string& model, const std::filesystem::path& des
 
 TEST(fmi3Metadata, readsReferenceFmuAndValueReferenceDependencies)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("BouncingBall", directory.path());
     fmi3::ModelDescription model;
     ASSERT_TRUE(model.load(directory.path() / "modelDescription.xml")) << model.error();
@@ -43,7 +48,7 @@ TEST(fmi3Metadata, readsReferenceFmuAndValueReferenceDependencies)
     const auto* derivative = model.findVariable("der(h)");
     ASSERT_NE(derivative, nullptr);
     ASSERT_TRUE(derivative->derivative.has_value());
-    EXPECT_EQ(*derivative->derivative, 1U);
+    EXPECT_EQ(derivative->derivative.value_or(0), 1U);
     EXPECT_EQ(derivative->valueReference, 2U);
     EXPECT_EQ(derivative->type, "Float64");
     const auto* time = model.findVariable("time");
@@ -52,15 +57,15 @@ TEST(fmi3Metadata, readsReferenceFmuAndValueReferenceDependencies)
     ASSERT_FALSE(model.structure.empty());
     EXPECT_EQ(model.structure.front().valueReference, 1U);
     ASSERT_TRUE(model.structure.front().dependencies.has_value());
-    EXPECT_TRUE(model.structure.front().dependencies->empty());
-    const auto stateDerivative =
-        std::find_if(model.structure.begin(), model.structure.end(), [](const auto& entry) {
-            return entry.type == "ContinuousStateDerivative" && entry.valueReference == 2U;
-        });
+    EXPECT_TRUE(
+        model.structure.front().dependencies.value_or(std::vector<std::uint32_t>{1}).empty());
+    const auto stateDerivative = std::ranges::find_if(model.structure, [](const auto& entry) {
+        return entry.type == "ContinuousStateDerivative" && entry.valueReference == 2U;
+    });
     ASSERT_NE(stateDerivative, model.structure.end());
     ASSERT_TRUE(stateDerivative->dependencies.has_value());
-    ASSERT_EQ(stateDerivative->dependencies->size(), 1U);
-    EXPECT_EQ(stateDerivative->dependencies->front(), 3U);
+    ASSERT_EQ(stateDerivative->dependencies.value_or(std::vector<std::uint32_t>{}).size(), 1U);
+    EXPECT_EQ(stateDerivative->dependencies.value_or(std::vector<std::uint32_t>{}).at(0), 3U);
 }
 
 TEST(fmi3Metadata, preservesArrayDimensionsAndOmittedDependencies)
@@ -73,17 +78,17 @@ TEST(fmi3Metadata, preservesArrayDimensionsAndOmittedDependencies)
     ASSERT_NE(matrix, nullptr);
     ASSERT_EQ(matrix->dimensions.size(), 2U);
     ASSERT_TRUE(matrix->dimensions[0].valueReference.has_value());
-    EXPECT_EQ(*matrix->dimensions[0].valueReference, 2U);
+    EXPECT_EQ(matrix->dimensions[0].valueReference.value_or(0), 2U);
     EXPECT_FALSE(matrix->dimensions[0].start.has_value());
     ASSERT_TRUE(matrix->start.has_value());
-    EXPECT_EQ(*matrix->start, "1 0 0 0 1 0 0 0 1");
+    EXPECT_EQ(matrix->start.value_or(""), "1 0 0 0 1 0 0 0 1");
     ASSERT_FALSE(model.structure.empty());
     EXPECT_FALSE(model.structure.front().dependencies.has_value());
 }
 
 TEST(fmi3Metadata, rejectsInvalidDescriptionsAndClearsPriorMetadata)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto file = directory.path() / "modelDescription.xml";
     const auto write = [&](const std::string& text) {
         std::ofstream stream(file);
@@ -93,9 +98,9 @@ TEST(fmi3Metadata, rejectsInvalidDescriptionsAndClearsPriorMetadata)
     const auto reference =
         std::filesystem::path(TEST_DIR) / "../../ThirdParty/reference/Feedthrough/FMI3.xml";
     ASSERT_TRUE(model.load(reference)) << model.error();
-    const auto prefix =
+    const auto* const prefix =
         R"(<fmiModelDescription fmiVersion="3.0" modelName="M" instantiationToken="token"><CoSimulation modelIdentifier="M"/><ModelVariables>)";
-    const auto suffix = "</ModelVariables></fmiModelDescription>";
+    const auto* const suffix = "</ModelVariables></fmiModelDescription>";
     write(std::string(prefix) + R"(<Float64 name="x" valueReference="4294967296"/>)" + suffix);
     EXPECT_FALSE(model.load(file));
     EXPECT_TRUE(model.variables.empty());
@@ -114,12 +119,12 @@ TEST(fmi3Metadata, rejectsInvalidDescriptionsAndClearsPriorMetadata)
 
 TEST(fmi3Binary, opensNativeReferenceBinaryForBothInterfaces)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("Feedthrough", directory.path());
     fmi3::ModelDescription model;
     ASSERT_TRUE(model.load(directory.path() / "modelDescription.xml")) << model.error();
     fmi3::Binary binary;
-    ASSERT_FALSE(binary.nativePlatformTuple().empty());
+    ASSERT_FALSE(fmi3::Binary::nativePlatformTuple().empty());
     ASSERT_TRUE(binary.open(directory.path(), model, fmi3::InterfaceType::coSimulation))
         << binary.error();
     EXPECT_TRUE(binary.isOpen());
@@ -139,7 +144,7 @@ TEST(fmi3Binary, opensAllFmi3ReferenceModels)
     for (const auto* name :
          {"BouncingBall", "Dahlquist", "Feedthrough", "Resource", "Stair", "VanDerPol"}) {
         SCOPED_TRACE(name);
-        TemporaryFmuDirectory directory;
+        const TemporaryFmuDirectory directory;
         extractReference(name, directory.path());
         fmi3::ModelDescription model;
         ASSERT_TRUE(model.load(directory.path() / "modelDescription.xml")) << model.error();
@@ -152,7 +157,7 @@ TEST(fmi3Binary, opensAllFmi3ReferenceModels)
 
 TEST(fmi3Binary, rejectsMissingUnsafeAndIncompleteBinaries)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     fmi3::ModelDescription model;
     const auto reference =
         std::filesystem::path(TEST_DIR) / "../../ThirdParty/reference/Feedthrough/FMI3.xml";
@@ -164,7 +169,7 @@ TEST(fmi3Binary, rejectsMissingUnsafeAndIncompleteBinaries)
     EXPECT_FALSE(binary.open(directory.path(), model, fmi3::InterfaceType::coSimulation));
     EXPECT_NE(binary.error().find("modelIdentifier"), std::string::npos);
     model.interfaces.at(fmi3::InterfaceType::coSimulation).modelIdentifier = "Feedthrough";
-    const auto binaryDir = directory.path() / "binaries" / binary.nativePlatformTuple();
+    const auto binaryDir = directory.path() / "binaries" / fmi3::Binary::nativePlatformTuple();
     std::filesystem::create_directories(binaryDir);
     const auto source = std::filesystem::path(FMI3_INCOMPLETE_BINARY);
     std::filesystem::copy_file(source, binaryDir / ("Feedthrough" + source.extension().string()));
@@ -175,7 +180,7 @@ TEST(fmi3Binary, rejectsMissingUnsafeAndIncompleteBinaries)
 
 TEST(fmi3CoSimulation, initializesStepsAndExchangesScalarValues)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("Feedthrough", directory.path());
     fmi3::CoSimulation model(directory.path(), "feedthrough");
     const auto& metadata = model.description();
@@ -217,7 +222,7 @@ TEST(fmi3CoSimulation, initializesStepsAndExchangesScalarValues)
 
 TEST(fmi3CoSimulation, resolvesResourcePath)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("Resource", directory.path());
     fmi3::CoSimulation model(directory.path(), "resource");
     model.enterInitialization(0.0, 1.0);
@@ -230,7 +235,7 @@ TEST(fmi3CoSimulation, resolvesResourcePath)
 
 TEST(fmi3CoSimulation, bouncingBallHandlesInternalEvents)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("BouncingBall", directory.path());
     fmi3::CoSimulation model(directory.path(), "bouncing_ball");
     model.enterInitialization(0.0, 1.0);
@@ -251,7 +256,7 @@ TEST(fmi3CoSimulation, bouncingBallHandlesInternalEvents)
 
 TEST(fmi3CoSimulation, rejectsClockedModels)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     const auto reference =
         std::filesystem::path(TEST_DIR) / "../../ThirdParty/reference/Clocks/FMI3.xml";
     std::filesystem::copy_file(reference, directory.path() / "modelDescription.xml");
@@ -260,7 +265,7 @@ TEST(fmi3CoSimulation, rejectsClockedModels)
 
 TEST(fmi3CoSimulation, forwardsFmuErrorCallbacks)
 {
-    TemporaryFmuDirectory directory;
+    const TemporaryFmuDirectory directory;
     extractReference("Feedthrough", directory.path());
     fmi3::CoSimulation model(directory.path(), "logging");
     std::string message;

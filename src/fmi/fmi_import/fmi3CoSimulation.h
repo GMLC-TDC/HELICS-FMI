@@ -8,6 +8,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi3Binary.h"
 #include "fmi3FunctionTypes.h"
+#include "fmi3PlatformTypes.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -15,6 +16,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 namespace fmi3 {

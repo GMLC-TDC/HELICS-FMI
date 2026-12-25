@@ -8,12 +8,17 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi3Binary.h"
 
 #include "fmi3FunctionTypes.h"
+#include "fmi3ModelDescription.h"
 
 #include <algorithm>
 #include <boost/dll/shared_library.hpp>
 #include <exception>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace fmi3 {
 namespace {
@@ -22,7 +27,7 @@ namespace {
         const auto isLetter = [](char ch) {
             return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
         };
-        if (identifier.empty() || !(isLetter(identifier.front()) || identifier.front() == '_')) {
+        if (identifier.empty() || (!isLetter(identifier.front()) && identifier.front() != '_')) {
             return false;
         }
         return std::all_of(identifier.begin() + 1, identifier.end(), [&](char ch) {
@@ -50,11 +55,11 @@ std::string Binary::nativePlatformTuple()
     if (std::string_view(architecture).empty()) {
         return {};
     }
-#if defined(_WIN32)
+#ifdef _WIN32
     return std::string(architecture) + "-windows";
-#elif defined(__APPLE__)
+#elifdef __APPLE__
     return std::string(architecture) + "-darwin";
-#elif defined(__linux__)
+#elifdef __linux__
     return std::string(architecture) + "-linux";
 #else
     return {};
@@ -85,9 +90,9 @@ bool Binary::open(const std::filesystem::path& fmuDirectory,
     if (tuple.empty()) {
         return fail("Unsupported native platform for FMI 3 binary loading");
     }
-#if defined(_WIN32)
+#ifdef _WIN32
     constexpr auto extension = ".dll";
-#elif defined(__APPLE__)
+#elifdef __APPLE__
     constexpr auto extension = ".dylib";
 #else
     constexpr auto extension = ".so";
@@ -99,7 +104,7 @@ bool Binary::open(const std::filesystem::path& fmuDirectory,
     }
     try {
         auto loaded = std::make_unique<boost::dll::shared_library>(path);
-        const auto instantiate = type == InterfaceType::coSimulation ?
+        const auto* const instantiate = type == InterfaceType::coSimulation ?
             "fmi3InstantiateCoSimulation" :
             "fmi3InstantiateModelExchange";
         if (!loaded->has("fmi3GetVersion") || !loaded->has("fmi3FreeInstance") ||

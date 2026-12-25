@@ -28,6 +28,7 @@ class Core;
 }  // namespace helics
 
 class ReaderElement;
+class FmiLibrary;
 
 namespace helicsfmi {
 
@@ -94,6 +95,7 @@ class FmiRunner {
   private:
     void runnerLog(int loggingLevel, std::string_view message);
     int loadFile(ReaderElement& elem);
+    int loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib);
     int errorTerminate(int errorCode);
     /// @brief  find the full path for a file name
     /// @param file the filename
