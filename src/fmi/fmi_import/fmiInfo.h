@@ -191,7 +191,12 @@ class FmiInfo {
   public:
     FmiInfo();
     explicit FmiInfo(const std::string& fileName);
+    /// Load an FMI 2 description. On unsupported versions, getString("fmiVersion")
+    /// retains the version found in the document for diagnostics and dispatch.
     int loadFile(const std::string& fileName);
+    static constexpr int invalidDescription{-1};
+    static constexpr int invalidVersion{-2};
+    static constexpr int unsupportedVersion{-3};
     /** check if a given flag is set*/
     bool checkFlag(fmuCapabilityFlags flag) const;
 

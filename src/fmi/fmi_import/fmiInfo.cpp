@@ -40,12 +40,23 @@ FmiInfo::FmiInfo(const std::string& fileName)
 
 int FmiInfo::loadFile(const std::string& fileName)
 {
-    std::shared_ptr<ReaderElement> reader = std::make_shared<XmlReaderElement>(fileName);
-    if (!reader->isValid()) {
-        return (-1);
-    }
-    // Loading a second description must not retain variables or capabilities from the first.
+    // Clear the old description even when a subsequent load fails.
     *this = FmiInfo{};
+    std::shared_ptr<ReaderElement> reader = std::make_shared<XmlReaderElement>(fileName);
+    if (!reader->isValid() || reader->getName() != "fmiModelDescription") {
+        return invalidDescription;
+    }
+    const auto version = reader->getAttributeText("fmiVersion");
+    if (version.empty()) {
+        return invalidVersion;
+    }
+    headerInfo["fmiVersion"] = version;
+    headerInfo["fmiversion"] = version;
+    // FMI 2 uses ScalarVariable and index-based structure entries. Do not pass
+    // descriptions of other versions to that parser.
+    if (version != "2.0") {
+        return unsupportedVersion;
+    }
     headerInfo["xmlfile"] = fileName;
     headerInfo["xmlfilename"] = fileName;
 

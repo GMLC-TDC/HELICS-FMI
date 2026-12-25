@@ -3,12 +3,13 @@
 ## Project context
 
 HELICS-FMI runs Functional Mock-up Units (FMUs) as HELICS federates. The current
-importer and reference tests support FMI 2; FMI 3 execution is not yet supported
-(see `docs/details/fmi3_support.rst`). HELICS coordinates time and data exchange
+importer and reference tests support FMI 2 and basic FMI 3 co-simulation
+(see `docs/details/fmi3_support.rst` for limitations). HELICS coordinates time and data exchange
 between federates, while each simulator retains control of its own model.
 Preserve federate autonomy and prefer local, opt-in behavior.
+FMI 2 support must be preserved while adding FMI 3. FMI 1 support is not a goal.
 
-- `src/fmi/`: FMU import, metadata, FMI 2 objects, and dynamic library handling.
+- `src/fmi/`: FMU import, metadata, FMI objects, and dynamic library handling.
 - `src/helicsFMI/`: HELICS federates for FMI co-simulation and model exchange.
 - `src/solvers/`: integration and solver interfaces used by model exchange.
 - `src/formatInterpreters/` and `src/utilities/`: configuration readers and shared utilities.
@@ -60,8 +61,9 @@ FetchContent, configure with `-DFETCHCONTENT_SOURCE_DIR_HELICS=<path>` alongside
 `-DHELICS_FMI_FORCE_HELICS_SUBPROJECT=ON`. See `config/cmake/addHELICS.cmake`
 and `config/cmake/addHELICSsubproject.cmake` for current behavior.
 
-Tests are enabled by default with `HELICS_FMI_BUILD_TESTS`; they build FMI 2
-reference FMUs from `ThirdParty/reference`. Use an appropriate existing build
+Tests are enabled by default with `HELICS_FMI_BUILD_TESTS`; the FMI tests build
+FMI 2 and FMI 3 reference FMUs from `ThirdParty/reference` in separate build
+trees. Use an appropriate existing build
 directory and configuration, or configure one for the available toolchain:
 
 ```sh

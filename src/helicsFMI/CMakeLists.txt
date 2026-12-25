@@ -7,9 +7,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-set(helicsFMI_sources FmiCoSimFederate.cpp FmiModelExchangeFederate.cpp FmiHelics.cpp)
+set(helicsFMI_sources FmiCoSimFederate.cpp Fmi3CoSimFederate.cpp FmiModelExchangeFederate.cpp FmiHelics.cpp)
 
-set(helicsFMI_headers FmiCoSimFederate.hpp FmiModelExchangeFederate.hpp FmiHelics.hpp
+set(helicsFMI_headers FmiCoSimFederate.hpp Fmi3CoSimFederate.hpp FmiModelExchangeFederate.hpp FmiHelics.hpp
                       FmiHelicsLogging.hpp
 )
 

@@ -46,6 +46,56 @@ add_dependencies(
 )
 set_target_properties(helics_fmi_reference_fmus PROPERTIES FOLDER "FMUs")
 
+# Reference-FMUs selects a single FMI version globally and reuses target names.
+# Configure FMI 3 in a separate build tree so both versions can be tested together.
+include(ExternalProject)
+set(FMI3_REFERENCE_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/fmi3-reference")
+set(fmi3_reference_c_flags "${CMAKE_C_FLAGS}")
+if(MSVC)
+    string(APPEND fmi3_reference_c_flags " /wd5287")
+elseif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    string(APPEND fmi3_reference_c_flags " -Wno-error=strict-prototypes")
+    if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        # The upstream Resource model contains MSVC pragmas and a legacy strncat bound.
+        string(APPEND fmi3_reference_c_flags
+               " -Wno-error=unknown-pragmas -Wno-error=unused-function -Wno-error=stringop-overflow"
+        )
+    endif()
+endif()
+set(fmi3_reference_args
+    "-DFMI_VERSION:STRING=3"
+    "-DFMI_TARGET:STRING=native"
+    "-DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}"
+    "-DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
+    "-DCMAKE_C_FLAGS:STRING=${fmi3_reference_c_flags}"
+    "-DCMAKE_SHARED_LINKER_FLAGS:STRING=${CMAKE_SHARED_LINKER_FLAGS}"
+    "-DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}"
+    "-DCMAKE_MAKE_PROGRAM:FILEPATH=${CMAKE_MAKE_PROGRAM}"
+    "-DFMI_ARCHITECTURE:STRING=${FMI_ARCHITECTURE}"
+)
+if(CMAKE_TOOLCHAIN_FILE)
+    list(APPEND fmi3_reference_args "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
+endif()
+if(CMAKE_OSX_ARCHITECTURES)
+    string(REPLACE ";" "|" fmi3_osx_architectures "${CMAKE_OSX_ARCHITECTURES}")
+    list(APPEND fmi3_reference_args "-DCMAKE_OSX_ARCHITECTURES:STRING=${fmi3_osx_architectures}")
+endif()
+ExternalProject_Add(
+    helics_fmi_reference_fmus3
+    SOURCE_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/reference"
+    BINARY_DIR "${FMI3_REFERENCE_BUILD_DIR}"
+    DOWNLOAD_COMMAND ""
+    UPDATE_COMMAND ""
+    CMAKE_ARGS ${fmi3_reference_args}
+    LIST_SEPARATOR "|"
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target Feedthrough
+                  BouncingBall Dahlquist Resource Stair VanDerPol
+    BUILD_ALWAYS TRUE
+    INSTALL_COMMAND ""
+    TEST_COMMAND ""
+)
+set_target_properties(helics_fmi_reference_fmus3 PROPERTIES FOLDER "FMUs")
+
 # The upstream FMI 2 state masks trigger C5287 with recent MSVC versions.
 foreach(
     reference_fmu
