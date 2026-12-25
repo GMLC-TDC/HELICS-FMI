@@ -5,31 +5,37 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
-static constexpr int MAX_DERIV_ORDER{10};
-static constexpr int MAX_IO{1000};
-
-#include <array>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
-/**the co-simulation functions need an array of the derivative order, which for the primary function
-calls will be all identical, so there was no need to have to reconstruct this every time so this
-function just builds a common case to handle a large majority of cases without any additional
-copying or allocation
-*/
-auto makeDerivOrderBlocks()
+#include <vector>
+
+namespace {
+std::vector<fmi2ValueReference> derivativeReferences(const std::vector<FmiVariable>& vars,
+                                                     int order)
 {
-    auto dblock =
-        std::make_unique<std::array<std::array<fmi2Integer, MAX_IO>, MAX_DERIV_ORDER + 1>>();
-    for (int ii = 0; ii <= MAX_DERIV_ORDER; ++ii) {
-        (*dblock)[ii].fill(ii);
+    if (order < 1) {
+        throw std::invalid_argument("Derivative order must be positive");
     }
-    return dblock;
+    std::vector<fmi2ValueReference> refs;
+    refs.reserve(vars.size());
+    for (const auto& var : vars) {
+        if (var.type != +fmi_variable_type::real) {
+            throw std::invalid_argument("Derivatives require real variables");
+        }
+        refs.push_back(var.vRef);
+    }
+    return refs;
 }
-static const auto derivOrderBlock = makeDerivOrderBlocks();
-static const auto& derivOrder = *derivOrderBlock;
+}  // namespace
 
 fmi2CoSimObject::fmi2CoSimObject(const std::string& fmuname,
                                  fmi2Component cmp,
@@ -41,29 +47,25 @@ fmi2CoSimObject::fmi2CoSimObject(const std::string& fmuname,
 {
 }
 
-void fmi2CoSimObject::setInputDerivatives(int /*order*/, const fmi2Real /*dIdt*/[])
+void fmi2CoSimObject::setInputDerivatives(int order, const fmi2Real dIdt[])
 {
-    /*auto ret = CoSimFunctions->fmi2SetRealInputDerivatives(comp,
-                                                           activeInputs.getValueRef(),
-                                                           activeInputs.getVRcount(),
-                                                           derivOrder[order].data(),
-                                                           dIdt);
+    const auto refs = derivativeReferences(activeInputs, order);
+    const std::vector<fmi2Integer> orders(refs.size(), order);
+    auto ret = CoSimFunctions->fmi2SetRealInputDerivatives(
+        comp, refs.data(), refs.size(), orders.data(), dIdt);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
-    */
 }
-void fmi2CoSimObject::getOutputDerivatives(int /*order*/, fmi2Real /*dOdt*/[]) const
+void fmi2CoSimObject::getOutputDerivatives(int order, fmi2Real dOdt[]) const
 {
-    /*auto ret = CoSimFunctions->fmi2GetRealOutputDerivatives(comp,
-                                                            activeOutputs.getValueRef(),
-                                                            activeOutputs.getVRcount(),
-                                                            derivOrder[order].data(),
-                                                            dOdt);
+    const auto refs = derivativeReferences(activeOutputs, order);
+    const std::vector<fmi2Integer> orders(refs.size(), order);
+    auto ret = CoSimFunctions->fmi2GetRealOutputDerivatives(
+        comp, refs.data(), refs.size(), orders.data(), dOdt);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
-    */
 }
 void fmi2CoSimObject::doStep(fmi2Real currentCommunicationPoint,
                              fmi2Real communicationStepSize,
@@ -88,6 +90,9 @@ void fmi2CoSimObject::cancelStep()
     auto ret = CoSimFunctions->fmi2CancelStep(comp);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
+    }
+    if (ret == fmi2Status::fmi2OK || ret == fmi2Status::fmi2Warning) {
+        stepPending = false;
     }
 }
 
@@ -114,6 +119,7 @@ bool fmi2CoSimObject::isPending()
             return true;
         }
         stepPending = false;
+        handleNonOKReturnValues(status);
         return false;
     }
     return false;
@@ -128,7 +134,7 @@ std::string fmi2CoSimObject::getStatus() const
         if (ret != fmi2Status::fmi2OK) {
             handleNonOKReturnValues(ret);
         }
-        return {status};
+        return status != nullptr ? std::string{status} : std::string{};
     }
     return "";
 }

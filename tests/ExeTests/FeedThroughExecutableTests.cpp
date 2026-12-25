@@ -4,21 +4,21 @@ Battelle Memorial Institute; Lawrence Livermore National Security, LLC; Alliance
 for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
-#include "FmiCoSimFederate.hpp"
-#include "helics/application_api/helicsTypes.hpp"
+#include "helics/application_api/Federate.hpp"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
+#include "helics/core/CoreTypes.hpp"
 #include "helicsFmiRunner.hpp"
 
 #include "gtest/gtest.h"
-#include <filesystem>
+#include <chrono>
 #include <format>
-#include <future>
 #include <iostream>
 #include <string>
 #include <thread>
 
-static const std::string fmuName = "Feedthrough";
-static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + fmuName + ".fmu";
+static constexpr char inputFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 
 using helicsfmi::FmiRunner;
 
@@ -44,7 +44,7 @@ TEST(feedthrough, check)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -57,7 +57,7 @@ TEST(feedthrough, check)
 
     qres = helics::vectorizeQueryResult(vFed.query("fthru", "inputs"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
     auto& pub1 = vFed.registerPublication<double>("");
     auto& pub2 = vFed.registerPublication<double>("");
     auto& pub3 = vFed.registerPublication<int>("");
@@ -122,7 +122,7 @@ TEST(feedthrough, CmdLineConnections)
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::STARTUP);
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -133,7 +133,7 @@ TEST(feedthrough, CmdLineConnections)
     auto& sub4 = vFed.registerSubscription(qres[3]);
     sub2.setDefault(-20.0);
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
     auto& pub1 = vFed.registerGlobalPublication<double>("pub0");
     auto& pub2 = vFed.registerGlobalPublication<double>("pub1");
     auto& pub3 = vFed.registerGlobalPublication<int>("pub2");
@@ -148,8 +148,8 @@ TEST(feedthrough, CmdLineConnections)
         pub4.publish(true);
     }
     catch (...) {
-        std::cout << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        std::cout << res << '\n';
+        ADD_FAILURE() << "Got error in publish";
     }
 
     vFed.enterExecutingMode();
@@ -179,7 +179,9 @@ static constexpr const char* connectionFiles[] = {"example_connections1.json",
                                                   "example_connections2.json",
                                                   "example_connections2.toml"};
 
+namespace {
 class ConnectionFileTests: public ::testing::TestWithParam<const char*> {};
+}  // namespace
 
 TEST_P(ConnectionFileTests, connections)
 {
@@ -209,7 +211,7 @@ TEST_P(ConnectionFileTests, connections)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -234,8 +236,8 @@ TEST_P(ConnectionFileTests, connections)
         pub4.publish(true);
     }
     catch (...) {
-        std::cout << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        std::cout << res << '\n';
+        ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::EXECUTING);
@@ -287,8 +289,8 @@ TEST(feedthrough, connnectionInFmuFile)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("root", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U) << qres[0] << std::endl;
-    if (qres.size() != 5U) {
+    EXPECT_EQ(qres.size(), 6U);
+    if (qres.size() != 6U) {
         vFed.finalize();
         result.get();
         runner.close();
@@ -317,8 +319,8 @@ TEST(feedthrough, connnectionInFmuFile)
     }
     catch (...) {
         auto res2 = vFed.query("broker", "status");
-        std::cout << res << "\n--------------\n" << res << std::endl;
-        EXPECT_TRUE(false) << "Got error in publish";
+        std::cout << res << "\n--------------\n" << res2 << '\n';
+        ADD_FAILURE() << "Got error in publish";
     }
     vFed.enterExecutingMode();
     EXPECT_EQ(vFed.getCurrentMode(), helics::Federate::Modes::EXECUTING);

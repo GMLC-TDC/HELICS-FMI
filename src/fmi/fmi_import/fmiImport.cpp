@@ -7,24 +7,56 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmiImport.h"
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
-#include "gmlc/utilities/stringOps.h"
-#include "helics-fmi/helics-fmi-config.h"
 #include "utilities/zipUtilities.h"
 
 #include <algorithm>
-#include <boost/dll/import.hpp>
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
-#include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 using path = std::filesystem::path;
+
+namespace {
+std::string resourceUrl(const path& directory)
+{
+    if (directory.empty()) {
+        return {};
+    }
+    const auto genericPath = directory.generic_u8string();
+#ifdef _WIN32
+    std::string url{"file:///"};
+#else
+    std::string url{"file://"};
+#endif
+    constexpr char hex[] = "0123456789ABCDEF";
+    for (const auto unit : genericPath) {
+        const auto byteValue = static_cast<unsigned int>(static_cast<unsigned char>(unit));
+        if ((byteValue >= 'a' && byteValue <= 'z') || (byteValue >= 'A' && byteValue <= 'Z') ||
+            (byteValue >= '0' && byteValue <= '9') || byteValue == '/' || byteValue == ':' ||
+            byteValue == '-' || byteValue == '_' || byteValue == '.' || byteValue == '~') {
+            url.push_back(static_cast<char>(byteValue));
+        } else {
+            url.push_back('%');
+            url.push_back(hex[byteValue >> 4U]);
+            url.push_back(hex[byteValue & 15U]);
+        }
+    }
+    return url;
+}
+}  // namespace
 
 fmiBaseFunctions::fmiBaseFunctions(const std::shared_ptr<boost::dll::shared_library>& slib)
 {
@@ -142,14 +174,15 @@ FmiLibrary::FmiLibrary(const std::string& fmuPath, const std::string& extractPat
 
 FmiLibrary::~FmiLibrary()
 {
-    if (deleteDirectory && extracted) {
-        try {
+    try {
+        close();
+        if (deleteDirectory && extracted) {
             std::filesystem::remove_all(extractDirectory);
         }
-        catch (const std::filesystem::filesystem_error& e) {
-            std::cerr << "unable to remove directory " << extractDirectory << " :" << e.what()
-                      << std::endl;
-        }
+    }
+    catch (...) {
+        // Destruction must not propagate cleanup failures.
+        static_cast<void>(std::fputs("Unable to clean up FMU library\n", stderr));
     }
 }
 
@@ -157,6 +190,10 @@ void FmiLibrary::close()
 {
     soMeLoaded = false;
     soCoSimLoaded = false;
+    ModelExchangeFunctions.reset();
+    CoSimFunctions.reset();
+    commonFunctions.reset();
+    baseFunctions = fmiBaseFunctions{};
     lib = nullptr;
 }
 
@@ -289,21 +326,24 @@ int FmiLibrary::extract()
 std::unique_ptr<fmi2ModelExchangeObject>
     FmiLibrary::createModelExchangeObject(const std::string& name)
 {
-    if (!isSoLoaded()) {
+    if (!isSoLoaded(fmu_type::modelExchange)) {
         loadSharedLibrary(fmu_type::modelExchange);
     }
     if (soMeLoaded) {
         if (!callbacks) {
             makeCallbackFunctions();
         }
-        auto* comp =
-            baseFunctions.fmi2Instantiate(name.c_str(),
-                                          fmi2ModelExchange,
-                                          information->getString("guid").c_str(),
-                                          (R"raw(file:///)raw" + resourceDir.string()).c_str(),
-                                          reinterpret_cast<fmi2CallbackFunctions*>(callbacks.get()),
-                                          fmi2False,
-                                          fmi2False);
+        const auto location = resourceUrl(resourceDir);
+        auto* comp = baseFunctions.fmi2Instantiate(name.c_str(),
+                                                   fmi2ModelExchange,
+                                                   information->getString("guid").c_str(),
+                                                   location.empty() ? nullptr : location.c_str(),
+                                                   callbacks.get(),
+                                                   fmi2False,
+                                                   fmi2False);
+        if (comp == nullptr) {
+            return nullptr;
+        }
         auto meobj = std::make_unique<fmi2ModelExchangeObject>(
             name, comp, information, commonFunctions, ModelExchangeFunctions);
         meobj->setLogger(logger);
@@ -316,21 +356,24 @@ std::unique_ptr<fmi2ModelExchangeObject>
 
 std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std::string& name)
 {
-    if (!isSoLoaded()) {
+    if (!isSoLoaded(fmu_type::cosimulation)) {
         loadSharedLibrary(fmu_type::cosimulation);
     }
     if (soCoSimLoaded) {
         if (!callbacks) {
             makeCallbackFunctions();
         }
-        auto* comp =
-            baseFunctions.fmi2Instantiate(name.c_str(),
-                                          fmi2CoSimulation,
-                                          information->getString("guid").c_str(),
-                                          (R"raw(file:///)raw" + resourceDir.string()).c_str(),
-                                          reinterpret_cast<fmi2CallbackFunctions*>(callbacks.get()),
-                                          fmi2False,
-                                          fmi2False);
+        const auto location = resourceUrl(resourceDir);
+        auto* comp = baseFunctions.fmi2Instantiate(name.c_str(),
+                                                   fmi2CoSimulation,
+                                                   information->getString("guid").c_str(),
+                                                   location.empty() ? nullptr : location.c_str(),
+                                                   callbacks.get(),
+                                                   fmi2False,
+                                                   fmi2False);
+        if (comp == nullptr) {
+            return nullptr;
+        }
         auto csobj = std::make_unique<fmi2CoSimObject>(
             name, comp, information, commonFunctions, CoSimFunctions);
         csobj->setLogger(logger);
@@ -342,7 +385,7 @@ std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std:
 
 void FmiLibrary::loadSharedLibrary(fmu_type type)
 {
-    if (isSoLoaded()) {
+    if (isSoLoaded(type)) {
         return;
     }
     auto sopath = findSoPath(type);
@@ -448,7 +491,7 @@ path FmiLibrary::findSoPath(fmu_type type)
 
 void FmiLibrary::makeCallbackFunctions()
 {
-    callbacks = std::make_shared<fmi2CallbackFunctions_nc>();
+    callbacks = std::make_shared<fmi2CallbackFunctions>();
     callbacks->allocateMemory = &calloc;
     callbacks->freeMemory = &free;
     callbacks->logger = &loggerFunc;
@@ -474,6 +517,8 @@ void FmiLibrary::logMessage(std::string_view message) const
 
 static constexpr std::size_t cStringBufferSize{1024};
 
+// FMI 2 requires a printf-style variadic callback.
+// NOLINTNEXTLINE(modernize-avoid-variadic-functions)
 void loggerFunc(fmi2ComponentEnvironment compEnv,
                 [[maybe_unused]] fmi2String instanceName,
                 [[maybe_unused]] fmi2Status status,

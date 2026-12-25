@@ -7,21 +7,21 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "exeTestHelper.h"
 #include "helics-fmi/helics-fmi-config.h"
-#include "helics/application_api/BrokerApp.hpp"
+#include "helics/application_api/Federate.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include <chrono>
 #include <filesystem>
-#include <future>
 #include <string>
 #include <thread>
 
 using ::testing::HasSubstr;
 
-static const std::string bballFile = std::string(FMI_REFERENCE_DIR) + "BouncingBall.fmu";
-static const std::string ftFile = std::string(FMI_REFERENCE_DIR) + "Feedthrough.fmu";
+static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
+static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 TEST(exeTests, version)
 {
     const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");
@@ -79,7 +79,7 @@ TEST(exeTests, dualFedAsyncZMQ)
 
     qres = helics::vectorizeQueryResult(vFed.query("ftfed", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -88,7 +88,7 @@ TEST(exeTests, dualFedAsyncZMQ)
 
     qres = helics::vectorizeQueryResult(vFed.query("ftfed", "inputs"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     vFed.enterExecutingMode();
     auto time1 = vFed.requestTime(2.0);
@@ -99,7 +99,7 @@ TEST(exeTests, dualFedAsyncZMQ)
     EXPECT_NE(val, -20.0);
     EXPECT_NE(val2, -20.0);
     vFed.finalize();
-    auto str = out.get();
+    static_cast<void>(out.get());
 }
 
 TEST(exeTests, singleFedLoggingInterfaces)
@@ -145,7 +145,7 @@ TEST(exeTests, dualFedLoggingData)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("ftfedlog", "publications"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);

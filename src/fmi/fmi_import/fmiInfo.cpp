@@ -7,14 +7,25 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmiInfo.h"
 
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi2TypesPlatform.h"
 #include "formatInterpreters/XmlReaderElement.h"
+#include "formatInterpreters/readerElement.h"
 #include "gmlc/utilities/stringConversion.h"
+#include "gmlc/utilities/stringOps.h"
+#include "units/unit_definitions.hpp"
 #include "units/units.hpp"
+#include "units/units_decl.hpp"
+#include "utilities/MatrixData.hpp"
+#include "utilities/indexTypes.hpp"
 
+#include <bitset>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,6 +44,8 @@ int FmiInfo::loadFile(const std::string& fileName)
     if (!reader->isValid()) {
         return (-1);
     }
+    // Loading a second description must not retain variables or capabilities from the first.
+    *this = FmiInfo{};
     headerInfo["xmlfile"] = fileName;
     headerInfo["xmlfilename"] = fileName;
 
@@ -45,28 +58,29 @@ int FmiInfo::loadFile(const std::string& fileName)
     return 0;
 }
 
-static const std::map<std::string, int> flagMap{
-    {"modelExchangeCapable", modelExchangeCapable},
-    {"coSimulationCapable", coSimulationCapable},
-    {"canGetAndSetFMUstate", canGetAndSetFMUstate},
-    {"providesDirectionalDerivative", providesDirectionalDerivative},
-    {"canSerializeFMUstate", canSerializeFMUstate},
-    {"canGetAndSetFMUstate", canGetAndSetFMUstate},
-    {"needsExecutionTool", needsExecutionTool},
-    {"completedIntegratorStepNotNeeded", completedIntegratorStepNotNeeded},
-    {"canHandleVariableCommunicationStepSize", canHandleVariableCommunicationStepSize},
-    {"canInterpolateInputs", canInterpolateInputs},
-    {"canRunAsynchronously", canRunAsynchronously},
-    {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
-    {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
-
+namespace {
 void loadFmuFlag(std::bitset<32>& capabilities, const ReaderAttribute& att)
 {
+    static const std::map<std::string, int> flagMap{
+        {"modelExchangeCapable", modelExchangeCapable},
+        {"coSimulationCapable", coSimulationCapable},
+        {"canGetAndSetFMUstate", canGetAndSetFMUstate},
+        {"providesDirectionalDerivative", providesDirectionalDerivative},
+        {"canSerializeFMUstate", canSerializeFMUstate},
+        {"canGetAndSetFMUstate", canGetAndSetFMUstate},
+        {"needsExecutionTool", needsExecutionTool},
+        {"completedIntegratorStepNotNeeded", completedIntegratorStepNotNeeded},
+        {"canHandleVariableCommunicationStepSize", canHandleVariableCommunicationStepSize},
+        {"canInterpolateInputs", canInterpolateInputs},
+        {"canRunAsynchronously", canRunAsynchronously},
+        {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
+        {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
     auto fnd = flagMap.find(att.getName());
     if (fnd != flagMap.end()) {
         capabilities.set(fnd->second, (att.getText() == "true"));
     }
 }
+}  // namespace
 
 bool FmiInfo::checkFlag(fmuCapabilityFlags flag) const
 {
@@ -75,7 +89,7 @@ bool FmiInfo::checkFlag(fmuCapabilityFlags flag) const
 
 int FmiInfo::getCounts(fmiVariableType countType) const
 {
-    std::size_t cnt{static_cast<std::size_t>(-1)};
+    std::size_t cnt{};
     switch (countType) {
         case fmiVariableType::meObject:
             cnt = checkFlag(modelExchangeCapable) ? 1 : 0;
@@ -118,19 +132,14 @@ int FmiInfo::getCounts(fmiVariableType countType) const
             cnt = eventIndicators;
             break;
         default:
-            break;
-    }
-
-    if (cnt == static_cast<std::size_t>(-1)) {
-        return (-1);
+            return -1;
     }
     return static_cast<int>(cnt);
 }
 
-static const std::string emptyString{};
-
 const std::string& FmiInfo::getString(const std::string& field) const
 {
+    static const std::string emptyString;
     auto fnd = headerInfo.find(field);
     if (fnd == headerInfo.end()) {
         return emptyString;
@@ -159,11 +168,9 @@ double FmiInfo::getReal(const std::string& field) const
     return (-1.0e-48);
 }
 
-static const VariableInformation emptyVI{};
-static const FmiVariableSet emptyVset;
-
 const VariableInformation& FmiInfo::getVariableInfo(const std::string& variableName) const
 {
+    static const VariableInformation emptyVI;
     auto variablefind = variableLookup.find(variableName);
     if (variablefind == variableLookup.end()) {
         return emptyVI;
@@ -173,6 +180,7 @@ const VariableInformation& FmiInfo::getVariableInfo(const std::string& variableN
 
 const VariableInformation& FmiInfo::getVariableInfo(unsigned int index) const
 {
+    static const VariableInformation emptyVI;
     if (index >= variables.size()) {
         return emptyVI;
     }
@@ -184,7 +192,7 @@ FmiVariableSet FmiInfo::getReferenceSet(const std::vector<std::string>& variable
     FmiVariableSet vset;
     for (const auto& vname : variableList) {
         const auto& vref = getVariableInfo(vname);
-        if (vref.valueRef > 0) {
+        if (vref.index >= 0) {
             vset.push(vref.valueRef);
         }
     }
@@ -194,16 +202,16 @@ FmiVariableSet FmiInfo::getReferenceSet(const std::vector<std::string>& variable
 FmiVariableSet FmiInfo::getVariableSet(const std::string& variable) const
 {
     const auto& vref = getVariableInfo(variable);
-    if (vref.valueRef > 0) {
+    if (vref.index >= 0) {
         return {vref.valueRef};
     }
-    return emptyVset;
+    return {};
 }
 
 FmiVariableSet FmiInfo::getVariableSet(unsigned int index) const
 {
     if (index >= variables.size()) {
-        return emptyVset;
+        return {};
     }
     return {variables[index].valueRef};
 }
@@ -302,6 +310,10 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
     if (versionFind != headerInfo.end()) {
         fmiVersion = std::stod(versionFind->second);
     }
+    if (reader->hasAttribute("numberOfEventIndicators")) {
+        eventIndicators =
+            static_cast<int>(reader->getAttribute("numberOfEventIndicators").getInt());
+    }
     if (reader->hasElement("ModelExchange")) {
         capabilities.set(modelExchangeCapable, true);
         reader->moveToFirstChild("ModelExchange");
@@ -356,7 +368,9 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
     }
 }
 
-static void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo);
+namespace {
+void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo);
+}
 
 void FmiInfo::loadUnitInformation(std::shared_ptr<ReaderElement>& reader)
 {
@@ -381,7 +395,8 @@ void FmiInfo::loadUnitInformation(std::shared_ptr<ReaderElement>& reader)
     reader->restore();
 }
 
-static void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
+namespace {
+void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
 {
     static std::map<std::string_view, units::precise_unit> baseUnitMap{{"m", units::precise::m},
                                                                        {"s", units::precise::s},
@@ -432,7 +447,9 @@ static void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitIn
     build = units::precise_unit(unitInfo.factor, build);
 }
 
-static void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo);
+void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo);
+
+}  // namespace
 
 void FmiInfo::loadTypeInformation(std::shared_ptr<ReaderElement>& reader)
 {
@@ -475,7 +492,8 @@ void FmiInfo::loadLoggingInformation(std::shared_ptr<ReaderElement>& reader)
     reader->restore();
 }
 
-static void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo)
+namespace {
+void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo)
 {
     typeInfo.name = reader->getAttributeText("name");
     if (reader->hasAttribute("description")) {
@@ -546,11 +564,14 @@ static void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefiniti
         typeInfo.type = fmi_variable_type::boolean;
     }
 }
+}  // namespace
 /** load a single variable information from the XML
 @param[in] reader the ReaderElement to load from
 @param[out] vInfo the variable information to store the data to
 */
-static void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo);
+namespace {
+void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo);
+}
 
 /*
 valueReference="100663424"
@@ -558,7 +579,7 @@ description="Constant output value"
 variability="tunable"
 */
 
-static const std::string ScalarVString("ScalarVariable");
+static constexpr char ScalarVString[] = "ScalarVariable";
 
 void FmiInfo::loadVariables(std::shared_ptr<ReaderElement>& reader)
 {
@@ -607,7 +628,8 @@ void FmiInfo::loadVariables(std::shared_ptr<ReaderElement>& reader)
     reader->restore();
 }
 
-static void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo)
+namespace {
+void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformation& vInfo)
 {
     auto att = reader->getFirstAttribute();
     while (att.isValid()) {
@@ -713,7 +735,7 @@ static void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInf
     }
 }
 
-auto depkindNum(const std::string& depknd)
+int depkindNum(const std::string& depknd)
 {
     if (depknd == "dependent") {
         return 1;
@@ -733,13 +755,13 @@ auto depkindNum(const std::string& depknd)
     return 6;
 }
 
-static const std::string unknownString("Unknown");
-static const std::string depString("dependencies");
-static const std::string depKindString("dependenciesKind");
+constexpr char unknownString[] = "Unknown";
+constexpr char depString[] = "dependencies";
+constexpr char depKindString[] = "dependenciesKind";
 
-static void loadDependencies(std::shared_ptr<ReaderElement>& reader,
-                             std::vector<int>& store,
-                             MatrixData<int>& depData)
+void loadDependencies(std::shared_ptr<ReaderElement>& reader,
+                      std::vector<int>& store,
+                      MatrixData<int>& depData)
 {
     reader->moveToFirstChild(unknownString);
     while (reader->isValid()) {
@@ -756,13 +778,15 @@ static void loadDependencies(std::shared_ptr<ReaderElement>& reader,
         auto validdepkind = !depknd.empty();
         for (size_t kk = 0; kk < dep.size(); ++kk) {
             if (dep[kk] > 0) {
-                depData.assign(row - 1, dep[kk] - 1, (validdepkind) ? (depkindNum(depknd[kk])) : 1);
+                depData.assign(row - 1, dep[kk] - 1, validdepkind ? depkindNum(depknd[kk]) : 1);
             }
         }
         reader->moveToNextSibling(unknownString);
     }
     reader->moveToParent();
 }
+
+}  // namespace
 
 void FmiInfo::loadStructure(std::shared_ptr<ReaderElement>& reader)
 {
@@ -782,7 +806,8 @@ void FmiInfo::loadStructure(std::shared_ptr<ReaderElement>& reader)
     if (reader->isValid()) {
         loadDependencies(reader, deriv, derivDep);
         for (auto& der : deriv) {
-            states.push_back(variables[der].derivativeIndex);
+            // FMI 2 XML indices are one-based, while our variable indices are zero-based.
+            states.push_back(variables[der].derivativeIndex - 1);
         }
     }
 

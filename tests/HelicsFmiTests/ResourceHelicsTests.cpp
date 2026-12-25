@@ -6,15 +6,17 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
 #include "FmiCoSimFederate.hpp"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
+#include "helics/core/CoreTypes.hpp"
 
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <future>
 #include <memory>
-#include <string>
 
-static const std::string inputFile = std::string(FMI_REFERENCE_DIR) + "Resource.fmu";
+static constexpr char inputFile[] = FMI_REFERENCE_DIR "Resource.fmu";
 
 using helicsfmi::CoSimFederate;
 
@@ -24,7 +26,8 @@ TEST(Resource, simpleRun)
     fedInfo.coreInitString = "--autobroker";
     EXPECT_TRUE(std::filesystem::exists(inputFile));
     std::shared_ptr<CoSimFederate> csFed;
-    EXPECT_NO_THROW(csFed = std::make_shared<CoSimFederate>("resource", inputFile, fedInfo));
+    ASSERT_NO_THROW(csFed = std::make_shared<CoSimFederate>("resource", inputFile, fedInfo));
+    ASSERT_TRUE(csFed);
     csFed->setOutputCapture(true, "testOut.csv");
     csFed->configure(0.1, 0.0);
     csFed->run(1.0);
@@ -41,7 +44,8 @@ TEST(Resource, checkPubsOutput)
     fedInfo.brokerInitString = "-f2";
     EXPECT_TRUE(std::filesystem::exists(inputFile));
     std::shared_ptr<CoSimFederate> csFed;
-    EXPECT_NO_THROW(csFed = std::make_shared<CoSimFederate>("resource", inputFile, fedInfo));
+    ASSERT_NO_THROW(csFed = std::make_shared<CoSimFederate>("resource", inputFile, fedInfo));
+    ASSERT_TRUE(csFed);
 
     fedInfo.coreInitString.clear();
 

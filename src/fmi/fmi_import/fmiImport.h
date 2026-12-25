@@ -27,15 +27,6 @@ namespace dll {
 }
 }  // namespace boost
 
-/** an editable version of the fmi callback structure */
-typedef struct {
-    fmi2CallbackLogger logger;
-    fmi2CallbackAllocateMemory allocateMemory;
-    fmi2CallbackFreeMemory freeMemory;
-    fmi2StepFinished stepFinished;
-    fmi2ComponentEnvironment componentEnvironment;
-} fmi2CallbackFunctions_nc;
-
 /**container class that do not require an fmi2Component*/
 class fmiBaseFunctions {
   public:
@@ -251,7 +242,7 @@ class FmiLibrary {
         false};  //!< indicator that on close the fmiInfoshould delete the directory
     bool extracted{false};  //!< set to true if the FMU was extracted
     std::shared_ptr<boost::dll::shared_library> lib;
-    std::shared_ptr<fmi2CallbackFunctions_nc> callbacks;
+    std::shared_ptr<fmi2CallbackFunctions> callbacks;
     fmiBaseFunctions baseFunctions;
     std::shared_ptr<fmiCommonFunctions> commonFunctions;
     std::shared_ptr<fmiModelExchangeFunctions> ModelExchangeFunctions;

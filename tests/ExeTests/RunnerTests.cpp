@@ -5,23 +5,20 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
-#include "helics-fmi/helics-fmi-config.h"
+#include "helics/application_api/Federate.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
 
-#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <format>
-#include <future>
 #include <string>
-#include <thread>
 
 // using ::testing::HasSubstr;
 
-static const std::string bballFile = std::string(FMI_REFERENCE_DIR) + "BouncingBall.fmu";
-static const std::string ftFile = std::string(FMI_REFERENCE_DIR) + "Feedthrough.fmu";
+static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
+static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
 
 using helicsfmi::FmiRunner;
 
@@ -98,7 +95,7 @@ TEST(runnerTests, dualFedZMQ)
 
     auto qres = helics::vectorizeQueryResult(vFed.query("ftfed", "publications"));
 
-    ASSERT_EQ(qres.size(), 5U);
+    ASSERT_EQ(qres.size(), 6U);
 
     auto& sub1 = vFed.registerSubscription(qres[0]);
     sub1.setDefault(-20.0);
@@ -107,7 +104,7 @@ TEST(runnerTests, dualFedZMQ)
 
     qres = helics::vectorizeQueryResult(vFed.query("ftfed", "inputs"));
 
-    EXPECT_EQ(qres.size(), 5U);
+    EXPECT_EQ(qres.size(), 6U);
 
     vFed.enterExecutingMode();
     auto time1 = vFed.requestTime(2.0);

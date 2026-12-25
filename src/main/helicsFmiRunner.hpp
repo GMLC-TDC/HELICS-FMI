@@ -5,7 +5,7 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
-#pragma once
+#pragma once  // NOLINT(portability-avoid-pragma-once)
 
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/timeOperations.hpp"

@@ -5,6 +5,10 @@ for Sustainable Energy, LLC.  See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
+#include "fmi2FunctionTypes.h"
+#include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
 #include <cstdlib>
@@ -134,11 +138,11 @@ void fmi2Object::setMode(FmuMode mode)
 
 void fmi2Object::reset()
 {
-    currentMode = FmuMode::INSTANTIATED;
     auto ret = commonFunctions->fmi2Reset(comp);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
+    currentMode = FmuMode::INSTANTIATED;
 }
 
 void fmi2Object::get(const FmiVariableSet& vrset, fmi2Real value[]) const
@@ -168,7 +172,7 @@ void fmi2Object::get(const FmiVariableSet& vrset, fmi2String value[]) const
 void fmi2Object::set(const FmiVariableSet& vrset, fmi2Integer value[])
 {
     auto ret =
-        commonFunctions->fmi2GetInteger(comp, vrset.getValueRef(), vrset.getVRcount(), value);
+        commonFunctions->fmi2SetInteger(comp, vrset.getValueRef(), vrset.getVRcount(), value);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
@@ -253,7 +257,7 @@ void fmi2Object::setFMUState(fmi2FMUstate FMUstate)
 
 size_t fmi2Object::serializedStateSize(fmi2FMUstate FMUstate)
 {
-    size_t size;
+    size_t size{};
     auto ret = commonFunctions->fmi2SerializedFMUstateSize(comp, FMUstate, &size);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -292,25 +296,28 @@ void fmi2Object::getDirectionalDerivative(const fmi2ValueReference vUnknown_ref[
 
 fmi2Real fmi2Object::getPartialDerivative(int index_x, int index_y, double deltax)
 {
-    double deltay;
-    commonFunctions->fmi2GetDirectionalDerivative(comp,
-                                                  &(info->getVariableInfo(index_x).valueRef),
-                                                  1,
-                                                  &(info->getVariableInfo(index_y).valueRef),
-                                                  1,
-                                                  &deltax,
-                                                  &deltay);
+    double deltay{};
+    auto ret =
+        commonFunctions->fmi2GetDirectionalDerivative(comp,
+                                                      &(info->getVariableInfo(index_x).valueRef),
+                                                      1,
+                                                      &(info->getVariableInfo(index_y).valueRef),
+                                                      1,
+                                                      &deltax,
+                                                      &deltay);
+    handleNonOKReturnValues(ret);
     return deltay;
 }
 
 /** check if an output is real and actually is an output*/
-static bool isInput(const VariableInformation& vInfo)
+namespace {
+bool isInput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) && (vInfo.causality._value == fmi_causality::input));
 }
 
 /** check if an output is real and actually is an output*/
-static bool isOutput(const VariableInformation& vInfo)
+bool isOutput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) &&
             (fmi_causality::output == vInfo.causality._value ||
@@ -327,11 +334,12 @@ static bool isOutput(const VariableInformation& vInfo)
 */
 
 /** check if an input is real and actually is an input*/
-static bool isRealInput(const VariableInformation& vInfo)
+bool isRealInput(const VariableInformation& vInfo)
 {
     return ((vInfo.index >= 0) && (vInfo.type._value == fmi_variable_type::real) &&
             (vInfo.causality._value == fmi_causality::input));
 }
+}  // namespace
 
 void fmi2Object::setOutputVariables(const std::vector<std::string>& outNames)
 {
@@ -377,9 +385,15 @@ void fmi2Object::setInputVariables(const std::vector<int>& inIndices)
     }
 }
 
-static const FmiVariable emptyVariable{static_cast<fmi2ValueReference>(-1),
-                                       fmi_variable_type::unknown,
-                                       -1};
+namespace {
+const FmiVariable& emptyVariable()
+{
+    static const FmiVariable value{static_cast<fmi2ValueReference>(-1),
+                                   fmi_variable_type::unknown,
+                                   -1};
+    return value;
+}
+}  // namespace
 
 const FmiVariable& fmi2Object::addOutputVariable(const std::string& outputName)
 {
@@ -387,7 +401,7 @@ const FmiVariable& fmi2Object::addOutputVariable(const std::string& outputName)
     if (isOutput(vInfo)) {
         return activeOutputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addOutputVariable(int index)
 {
@@ -395,7 +409,7 @@ const FmiVariable& fmi2Object::addOutputVariable(int index)
     if (isOutput(vInfo)) {
         return activeOutputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addInputVariable(const std::string& inputName)
 {
@@ -403,7 +417,7 @@ const FmiVariable& fmi2Object::addInputVariable(const std::string& inputName)
     if (isInput(vInfo)) {
         return activeInputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 const FmiVariable& fmi2Object::addInputVariable(int index)
 {
@@ -411,7 +425,7 @@ const FmiVariable& fmi2Object::addInputVariable(int index)
     if (isRealInput(vInfo)) {
         return activeInputs.emplace_back(vInfo.valueRef, vInfo.type, vInfo.index);
     }
-    return emptyVariable;
+    return emptyVariable();
 }
 
 void fmi2Object::setDefaultInputs()
