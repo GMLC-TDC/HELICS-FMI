@@ -20,9 +20,9 @@ HELICS-FMI functions as a bridge between HELICS and Functional mockup interfaces
 .. |License| image:: https://img.shields.io/badge/License-BSD-blue.svg
     :target: https://github.com/GMLC-TDC/HELICS-FMI/blob/main/LICENSE
 
-The :ref:`Introduction` is a discussion about the why? and how the application came together and a generally what it does and how it was tested.
-The :ref:`Installation` guide is a discussion about installing the application, and the :ref:`User Guide` is the
-how-to about how to use the application.  For the details see :ref:`Details`
+The :doc:`introduction/index` describes the project and its tests. See the
+:doc:`installation/index` for build instructions, the :doc:`user-guide/index`
+for execution, and :doc:`details/index` for further details.
 
 .. toctree::
    :maxdepth: 1
@@ -35,9 +35,7 @@ how-to about how to use the application.  For the details see :ref:`Details`
 
 Citation
 ========
-T. Hardy, B. Palmintier, P. Top, D. Krishnamurthy and J. Fuller, "HELICS: A Co-Simulation Framework for Scalable Multi-Domain Modeling and Analysis," in IEEE Access, doi: 10.1109/ACCESS.2024.3363615, available at `https://ieeexplore.ieee.org/document/10424422`_
-
-.. _https://ieeexplore.ieee.org/document/10424422/: https://ieeexplore.ieee.org/document/10424422/
+T. Hardy, B. Palmintier, P. Top, D. Krishnamurthy and J. Fuller, "HELICS: A Co-Simulation Framework for Scalable Multi-Domain Modeling and Analysis," in IEEE Access, doi: 10.1109/ACCESS.2024.3363615, available at `IEEE Xplore <https://ieeexplore.ieee.org/document/10424422/>`_.
 
 Indices and tables
 ==================

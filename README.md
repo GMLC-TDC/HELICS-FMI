@@ -3,7 +3,7 @@
 [![Build Status](https://dev.azure.com/HELICS-test/HELICS_FMI/_apis/build/status/GMLC-TDC.HELICS-FMI?branchName=main)](https://dev.azure.com/HELICS-test/HELICS_FMI/_build/latest?definitionId=8&branchName=main)
 [![pre-commit.ci status](https://results.pre-commit.ci/badge/github/GMLC-TDC/HELICS-FMI/main.svg)](https://results.pre-commit.ci/latest/github/GMLC-TDC/HELICS-FMI/main)
 
-Executable and other tools to allow [Functional Mockup units](https://fmi-standard.org/) to interact with [HELICS](https://github.com/GMLC-TDC/HELICS). Currently FMI 2.0 is supported.
+Executable and tools that connect [Functional Mock-up Units (FMUs)](https://fmi-standard.org/) to [HELICS](https://github.com/GMLC-TDC/HELICS). FMI 2.0 is supported; FMI 3 execution is not yet supported.
 
 ## Building
 
@@ -17,22 +17,23 @@ HELICS-FMI will attempt to locate an existing HELICS installation and use those 
 
 ### Linux and others
 
-Use `HELICS_FMI_HELICS_SUBPROJECT` on other platforms to build HELICS from source.
+An installed HELICS package can also be used on other platforms. Otherwise, enable `HELICS_FMI_HELICS_SUBPROJECT` to build HELICS from source.
+
+See the [installation guide](docs/installation/index.rst) for command-line build and test instructions.
 
 ## Executing
 
-`helics-fmi` is the main program it work similarly to other federates in HELICS. +
+`helics-fmi` runs an FMU as a HELICS federate:
 
 ```sh
-$ helics-fmi feedthrough.fmu
+helics-fmi feedthrough.fmu
 ```
 
 ```sh
-$ helics-fmi --autobroker --step=0.1 --stop=4.0 feedthrough.fmu
+helics-fmi --autobroker --step=0.1s --stoptime=4.0s feedthrough.fmu
 ```
 
-Will start up a broker as well as the fmu. The step and stop time can be specified.
-additional broker args can be added through `--brokerargs` option.
+The second example starts a broker and specifies the step and stop times. Pass additional broker arguments with `--brokerargs`. Run `helics-fmi --help` for the available options.
 
 ## Source Repo
 
@@ -45,7 +46,7 @@ T. Hardy, B. Palmintier, P. Top, D. Krishnamurthy and J. Fuller, "HELICS: A Co-S
 
 ## Release
 
-HELICS is distributed under the terms of the BSD-3 clause license. All new
+HELICS-FMI is distributed under the terms of the BSD-3 clause license. All new
 contributions must be made under this license. [LICENSE](LICENSE)
 
 SPDX-License-Identifier: BSD-3-Clause

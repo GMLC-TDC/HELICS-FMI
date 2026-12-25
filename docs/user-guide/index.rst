@@ -2,7 +2,7 @@
 User Guide
 ============
 
-The HELICS_FMI user guide is an in depth look at how to use the HELICS fmi program and its functionality
+This guide describes how to run FMUs with the HELICS-FMI executable.
 
 .. toctree::
    :maxdepth: 1

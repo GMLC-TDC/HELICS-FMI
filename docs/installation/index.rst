@@ -1,24 +1,43 @@
+Installation
+============
 
-----------------------------
-Installation and Linking
-----------------------------
+Requirements
+------------
 
-The units library supports a header only mode and a compiled mode.  One of the strengths of the library is the string processing which is only available in the compiled mode.  Other additions from the compiled mode are the root operations on units and measurements.    The header only mode includes the unit and measurement classes conversions between them and the definition library.
+HELICS-FMI requires CMake 3.28 or newer, a compiler and standard library with
+C++23 support, Boost 1.83 or newer, and HELICS 3.7.1 or newer with its C++ and
+apps libraries. The project currently supports FMI 2.
 
-Header Only Use
------------------
+Initialize the repository's submodules before building::
 
-The header only portion of the library can simply be copied and used. There are 3 headers `units_decl.hpp` declares the underlying classes. `unit_defintions.hpp` declares constants for many of the units, and `units.hpp` which is the primary public interface to units. If `units.hpp` is included in another file and the variable `UNITS_HEADER_ONLY` is defined then none of the functions that require the cpp files are defined. These header files can simply be included in your project and used with no additional building required.  The `UNITS_HEADER_ONLY` definition is needed otherwise linking errors will result.
+   git submodule update --init --recursive
 
-Compiled Usage
-----------------
+Build
+-----
 
-The second part is a few cpp files that can add some additional functionality. The primary additions from the cpp file are an ability to take roots of units and measurements and convert to and from strings. These files can be built as a standalone static library, a shared library or an object library, or included in the source code of whatever project want to use them. The code should build with an C++11 compiler. C++14 is recommended if possible to allow some additional function to be `constexpr`.  Most of the library is tagged with constexpr so can be run at compile time to link units that are known at compile time. General Unit numerical conversions are not at compile time, so will have a run-time cost. A `quick_convert` function is available to do simple conversions. with a requirement that the units have the same base and not be an equation unit. The cpp code also includes some functions for commodities and will eventually have r20 and x12 conversions, though this is not complete yet.
+CMake searches for an installed HELICS package. Set ``HELICS_INSTALL_PATH`` if
+it is not found automatically. For example, with a suitable installation::
 
-Standalone Library
--------------------
-The units library can be built as a standalone library with either the static or shared library and installed like a typical package.
+   cmake -S . -B build -DHELICS_INSTALL_PATH=/path/to/helics
+   cmake --build build --config Release --parallel
 
+Alternatively, enable ``HELICS_FMI_HELICS_SUBPROJECT`` to build HELICS from
+source when a suitable installation is not found. For a 64-bit MSVC 2022 or
+newer build, ``HELICS_FMI_HELICS_PACKAGE_DOWNLOAD`` can download the HELICS
+C++ SDK. Both approaches can require network access and other dependencies.
+Visual Studio users can also configure these options using CMake GUI.
+
+The ``--config`` argument selects a configuration for multi-configuration
+generators. For a single-configuration generator, set
+``-DCMAKE_BUILD_TYPE=Release`` when configuring instead.
+
+Run the tests and install, if desired::
+
+   ctest --test-dir build -C Release --output-on-failure
+   cmake --install build --config Release --prefix /path/to/install
+
+See :doc:`../introduction/testing` for test targets and
+:doc:`cmake_variables` for configuration options.
 
 .. toctree::
    :maxdepth: 1
