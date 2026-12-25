@@ -212,7 +212,8 @@ bool Fmi3CoSimFederate::run(helics::Time stop)
             fed.finalize();
         }
         catch (...) {
-            std::fputs("Failed to finalize FMI 3 federate after error\n", stderr);
+            static_cast<void>(
+                std::fputs("Failed to finalize FMI 3 federate after error\n", stderr));
         }
         return false;
     }

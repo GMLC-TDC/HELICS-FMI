@@ -9,7 +9,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi3FunctionTypes.h"
-#include "fmi3PlatformTypes.h"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
@@ -39,10 +38,10 @@ TEST(fmi3Metadata, readsReferenceFmuAndValueReferenceDependencies)
     ASSERT_TRUE(model.load(directory.path() / "modelDescription.xml")) << model.error();
     EXPECT_EQ(model.modelName, "BouncingBall");
     EXPECT_EQ(model.instantiationToken, "{1AE5E10D-9521-4DE3-80B9-D0EAAA7D5AF1}");
-    const auto* cs = model.interfaceInfo(fmi3::InterfaceType::coSimulation);
-    ASSERT_NE(cs, nullptr);
-    EXPECT_EQ(cs->modelIdentifier, "BouncingBall");
-    EXPECT_EQ(cs->attributes.at("hasEventMode"), "true");
+    const auto* coSimulation = model.interfaceInfo(fmi3::InterfaceType::coSimulation);
+    ASSERT_NE(coSimulation, nullptr);
+    EXPECT_EQ(coSimulation->modelIdentifier, "BouncingBall");
+    EXPECT_EQ(coSimulation->attributes.at("hasEventMode"), "true");
     ASSERT_NE(model.interfaceInfo(fmi3::InterfaceType::modelExchange), nullptr);
 
     const auto* derivative = model.findVariable("der(h)");

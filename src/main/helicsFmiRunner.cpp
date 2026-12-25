@@ -20,7 +20,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/BrokerApp.hpp"
 #include "helics/application_api/CoreApp.hpp"
 #include "helics/application_api/FederateInfo.hpp"
-#include "helics/application_api/timeOperations.hpp"
 #include "helics/core/Core.hpp"  // IWYU pragma: keep
 #include "helics/core/LocalFederateId.hpp"
 #include "helics/core/core-exceptions.hpp"

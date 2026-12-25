@@ -22,7 +22,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <string_view>
 #include <system_error>
 #include <utility>
-#include <variant>
 
 namespace fmi3 {
 namespace {
@@ -95,13 +94,13 @@ CoSimulation::~CoSimulation()
             }
         }
         catch (...) {
-            std::fputs("Failed to terminate FMI 3 instance\n", stderr);
+            static_cast<void>(std::fputs("Failed to terminate FMI 3 instance\n", stderr));
         }
         try {
             binary.function<fmi3FreeInstanceTYPE>("fmi3FreeInstance")(instance);
         }
         catch (...) {
-            std::fputs("Failed to free FMI 3 instance\n", stderr);
+            static_cast<void>(std::fputs("Failed to free FMI 3 instance\n", stderr));
         }
     }
 }
@@ -363,7 +362,7 @@ void CoSimulation::logMessage(fmi3InstanceEnvironment environment,
         }
     }
     catch (...) {
-        std::fputs("Failed to forward FMI 3 log message\n", stderr);
+        static_cast<void>(std::fputs("Failed to forward FMI 3 log message\n", stderr));
     }
 }
 

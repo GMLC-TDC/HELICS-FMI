@@ -24,14 +24,15 @@ namespace fmi3 {
 namespace {
     bool validIdentifier(std::string_view identifier)
     {
-        const auto isLetter = [](char ch) {
-            return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+        const auto isLetter = [](char character) {
+            return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
         };
         if (identifier.empty() || (!isLetter(identifier.front()) && identifier.front() != '_')) {
             return false;
         }
-        return std::all_of(identifier.begin() + 1, identifier.end(), [&](char ch) {
-            return isLetter(ch) || (ch >= '0' && ch <= '9') || ch == '_';
+        return std::all_of(identifier.begin() + 1, identifier.end(), [&](char character) {
+            return isLetter(character) || (character >= '0' && character <= '9') ||
+                character == '_';
         });
     }
 }  // namespace
