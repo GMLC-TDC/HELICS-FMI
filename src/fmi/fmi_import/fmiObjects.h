@@ -46,6 +46,23 @@ class fmiFatalException: public fmiException {
     virtual const char* what() const noexcept override { return "return fmiFatal"; }
 };
 
+/** A saved FMI 2 state. Keeps its originating instance and binary alive until release. */
+class Fmi2SavedState {
+  public:
+    Fmi2SavedState() = default;
+    Fmi2SavedState(Fmi2SavedState&&) noexcept = default;
+    Fmi2SavedState& operator=(Fmi2SavedState&&) noexcept = default;
+    Fmi2SavedState(const Fmi2SavedState&) = delete;
+    Fmi2SavedState& operator=(const Fmi2SavedState&) = delete;
+    explicit operator bool() const noexcept { return static_cast<bool>(state); }
+
+  private:
+    friend class fmi2Object;
+    std::shared_ptr<void> state;
+    fmi2Component component{nullptr};
+    FmuMode mode{FmuMode::INSTANTIATED};
+};
+
 /** base class containing the operation functions for working with an FMU*/
 class fmi2Object {
   public:
@@ -181,6 +198,10 @@ class fmi2Object {
     bool setFlag(const std::string& param, bool val);
     void getFMUState(fmi2FMUstate* FMUState);
     void setFMUState(fmi2FMUstate FMUState);
+    void freeFMUState(fmi2FMUstate* FMUState);
+    /** Save and restore state with automatic release and instance ownership checks. */
+    Fmi2SavedState saveState();
+    void restoreState(const Fmi2SavedState& state);
 
     size_t serializedStateSize(fmi2FMUstate FMUState);
     void serializeState(fmi2FMUstate FMUState, fmi2Byte serializedState[], size_t size);
@@ -265,8 +286,9 @@ class fmi2Object {
     /// flag indicating that an exception should be thrown on a fmiWarning
     bool exceptionOnWarning{false};
     /// @brief  flag indicating that the free function should not be called on destructor
-    bool noFree{false};
+    std::shared_ptr<bool> noFree{std::make_shared<bool>(false)};
     std::shared_ptr<const fmiCommonFunctions> commonFunctions;
+    std::shared_ptr<void> componentOwner;
     const std::string name;
     std::shared_ptr<FmiLogger> logger;
 };

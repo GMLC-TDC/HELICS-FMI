@@ -38,6 +38,7 @@ class CoSimFederate {
     std::string outputCaptureFile;
     bool captureOutput{false};
     int logLevel{HELICS_LOG_LEVEL_SUMMARY};
+    void runSimulation(helics::Time stop);
 
   public:
     CoSimFederate(std::string_view name,

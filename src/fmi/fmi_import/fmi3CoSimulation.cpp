@@ -17,6 +17,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -41,7 +42,26 @@ namespace {
     }
 }  // namespace
 
-CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::string& instanceName)
+struct CoSimulation::Runtime {
+    Binary binary;
+    fmi3Instance instance{nullptr};
+    Logger logCallback;
+
+    ~Runtime()
+    {
+        if (instance != nullptr) {
+            try {
+                binary.function<fmi3FreeInstanceTYPE>("fmi3FreeInstance")(instance);
+            }
+            catch (...) {
+                static_cast<void>(std::fputs("Failed to free FMI 3 instance\n", stderr));
+            }
+        }
+    }
+};
+
+CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::string& instanceName):
+    runtime(std::make_shared<Runtime>())
 {
     if (!model.load(directory / "modelDescription.xml")) {
         throw std::runtime_error(model.error());
@@ -55,8 +75,14 @@ CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::st
         throw std::runtime_error("FMI 3 co-simulation with clocks is not supported");
     }
     variableStep = capability(*info, "canHandleVariableCommunicationStepSize");
-    if (!binary.open(directory, model, InterfaceType::coSimulation)) {
-        throw std::runtime_error(binary.error());
+    if (!runtime->binary.open(directory, model, InterfaceType::coSimulation)) {
+        throw std::runtime_error(runtime->binary.error());
+    }
+    if (capability(*info, "canGetAndSetFMUState") &&
+        (!runtime->binary.hasSymbol("fmi3GetFMUState") ||
+         !runtime->binary.hasSymbol("fmi3SetFMUState") ||
+         !runtime->binary.hasSymbol("fmi3FreeFMUState"))) {
+        throw std::runtime_error("FMI 3 FMU advertises state support but is missing state functions");
     }
     auto resource = std::filesystem::absolute(directory / "resources");
     std::string resourcePath;
@@ -67,7 +93,7 @@ CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::st
             resourcePath.push_back('/');
         }
     }
-    instance = binary.function<fmi3InstantiateCoSimulationTYPE>(
+    instance = runtime->binary.function<fmi3InstantiateCoSimulationTYPE>(
         "fmi3InstantiateCoSimulation")(instanceName.c_str(),
                                        model.instantiationToken.c_str(),
                                        resourcePath.empty() ? nullptr : resourcePath.c_str(),
@@ -77,12 +103,18 @@ CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::st
                                        fmi3False,
                                        nullptr,
                                        0,
-                                       this,
+                                       runtime.get(),
                                        &CoSimulation::logMessage,
                                        &CoSimulation::intermediateUpdate);
     if (instance == nullptr) {
         throw std::runtime_error("FMI 3 co-simulation instantiation failed");
     }
+    runtime->instance = instance;
+}
+
+void CoSimulation::setLogger(Logger logger)
+{
+    runtime->logCallback = std::move(logger);
 }
 
 CoSimulation::~CoSimulation()
@@ -96,13 +128,8 @@ CoSimulation::~CoSimulation()
         catch (...) {
             static_cast<void>(std::fputs("Failed to terminate FMI 3 instance\n", stderr));
         }
-        try {
-            binary.function<fmi3FreeInstanceTYPE>("fmi3FreeInstance")(instance);
-        }
-        catch (...) {
-            static_cast<void>(std::fputs("Failed to free FMI 3 instance\n", stderr));
-        }
     }
+    runtime->logCallback = {};
 }
 
 void CoSimulation::check(fmi3Status status, std::string_view operation)
@@ -120,7 +147,7 @@ void CoSimulation::enterInitialization(double start, double stop)
         stop < start) {
         throw std::runtime_error("Invalid FMI 3 initialization state or time interval");
     }
-    check(binary.function<fmi3EnterInitializationModeTYPE>(
+    check(runtime->binary.function<fmi3EnterInitializationModeTYPE>(
               "fmi3EnterInitializationMode")(instance, fmi3False, 0.0, start, fmi3True, stop),
           "fmi3EnterInitializationMode");
     currentTime = start;
@@ -132,7 +159,7 @@ void CoSimulation::exitInitialization()
     if (state != State::initialization) {
         throw std::runtime_error("FMI 3 instance is not in initialization mode");
     }
-    check(binary.function<fmi3ExitInitializationModeTYPE>("fmi3ExitInitializationMode")(instance),
+    check(runtime->binary.function<fmi3ExitInitializationModeTYPE>("fmi3ExitInitializationMode")(instance),
           "fmi3ExitInitializationMode");
     state = State::step;
     valuesSetInStep = false;
@@ -156,10 +183,13 @@ StepResult CoSimulation::step(double current, double stepSize)
     fmi3Boolean terminateRequested = false;
     fmi3Boolean earlyReturn = false;
     fmi3Float64 lastSuccessfulTime = current;
-    check(binary.function<fmi3DoStepTYPE>("fmi3DoStep")(instance,
+    const auto* info = model.interfaceInfo(InterfaceType::coSimulation);
+    const auto noPriorRestore =
+        info != nullptr && capability(*info, "canGetAndSetFMUState") ? fmi3False : fmi3True;
+    check(runtime->binary.function<fmi3DoStepTYPE>("fmi3DoStep")(instance,
                                                         current,
                                                         stepSize,
-                                                        fmi3True,
+                                                        noPriorRestore,
                                                         &eventNeeded,
                                                         &terminateRequested,
                                                         &earlyReturn,
@@ -205,6 +235,7 @@ Value CoSimulation::get(const Variable& variable)
                                  variable.name);
     }
     const auto ref = static_cast<fmi3ValueReference>(variable.valueReference);
+    const auto& binary = runtime->binary;
 #define FMI3_GET_FLOAT(NAME, CTYPE)                                                                \
     if (variable.type == #NAME) {                                                                  \
         CTYPE result{};                                                                            \
@@ -260,6 +291,7 @@ void CoSimulation::set(const Variable& variable, const Value& value)
         throw std::runtime_error("Cannot set FMI 3 variable: " + variable.name);
     }
     const auto ref = static_cast<fmi3ValueReference>(variable.valueReference);
+    const auto& binary = runtime->binary;
 #define FMI3_SET_FLOAT(NAME, CTYPE)                                                                \
     if (variable.type == #NAME) {                                                                  \
         const auto source = std::get<double>(value);                                               \
@@ -343,9 +375,52 @@ void CoSimulation::setFromString(const std::string& name, const std::string& val
 void CoSimulation::terminate()
 {
     if (state == State::step) {
-        check(binary.function<fmi3TerminateTYPE>("fmi3Terminate")(instance), "fmi3Terminate");
+        check(runtime->binary.function<fmi3TerminateTYPE>("fmi3Terminate")(instance), "fmi3Terminate");
         state = State::terminated;
     }
+}
+
+SavedState CoSimulation::saveState()
+{
+    const auto* info = model.interfaceInfo(InterfaceType::coSimulation);
+    if (state != State::step || info == nullptr || !capability(*info, "canGetAndSetFMUState")) {
+        throw std::runtime_error("FMI 3 state saving is unavailable in this state");
+    }
+    fmi3FMUState raw{nullptr};
+    check(runtime->binary.function<fmi3GetFMUStateTYPE>("fmi3GetFMUState")(instance, &raw),
+          "fmi3GetFMUState");
+    if (raw == nullptr) {
+        throw std::runtime_error("FMI 3 returned a null FMU state");
+    }
+    SavedState saved;
+    saved.instance = instance;
+    saved.time = currentTime;
+    saved.valuesSet = valuesSetInStep;
+    saved.fixedStep = fixedStep;
+    saved.state = std::shared_ptr<void>(raw, [owner = runtime](void* ptr) {
+        try {
+            if (owner->binary.function<fmi3FreeFMUStateTYPE>("fmi3FreeFMUState")(
+                    owner->instance, &ptr) > fmi3Warning) {
+                static_cast<void>(std::fputs("Failed to free FMI 3 state\n", stderr));
+            }
+        }
+        catch (...) {
+            static_cast<void>(std::fputs("Failed to free FMI 3 state\n", stderr));
+        }
+    });
+    return saved;
+}
+
+void CoSimulation::restoreState(const SavedState& saved)
+{
+    if (state != State::step || !saved || saved.instance != instance) {
+        throw std::invalid_argument("FMI 3 state belongs to a different instance or is unavailable");
+    }
+    check(runtime->binary.function<fmi3SetFMUStateTYPE>("fmi3SetFMUState")(instance, saved.state.get()),
+          "fmi3SetFMUState");
+    currentTime = saved.time;
+    valuesSetInStep = saved.valuesSet;
+    fixedStep = saved.fixedStep;
 }
 
 void CoSimulation::logMessage(fmi3InstanceEnvironment environment,
@@ -354,7 +429,7 @@ void CoSimulation::logMessage(fmi3InstanceEnvironment environment,
                               fmi3String message) noexcept
 {
     try {
-        auto* self = static_cast<CoSimulation*>(environment);
+        auto* self = static_cast<Runtime*>(environment);
         if (self != nullptr && self->logCallback) {
             self->logCallback(status,
                               category == nullptr ? "" : category,

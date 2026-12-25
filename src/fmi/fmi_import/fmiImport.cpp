@@ -15,6 +15,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "utilities/zipUtilities.h"
 
 #include <algorithm>
+#include <array>
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
 #include <cstdio>
@@ -23,6 +24,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <format>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,6 +32,27 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 using path = std::filesystem::path;
 
 namespace {
+bool validModelIdentifier(std::string_view identifier)
+{
+    const auto letter = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    };
+    return !identifier.empty() && letter(identifier.front()) &&
+        std::all_of(identifier.begin() + 1, identifier.end(), [&](char c) {
+               return letter(c) || (c >= '0' && c <= '9');
+           });
+}
+
+template<class Function>
+std::function<Function> optionalFunction(const std::shared_ptr<boost::dll::shared_library>& lib,
+                                         const char* name)
+{
+    if (lib->has(name)) {
+        return lib->get<Function>(name);
+    }
+    return {};
+}
+
 std::string resourceUrl(const path& directory)
 {
     if (directory.empty()) {
@@ -65,17 +88,19 @@ fmiBaseFunctions::fmiBaseFunctions(const std::shared_ptr<boost::dll::shared_libr
     fmi2Instantiate = slib->get<fmi2InstantiateTYPE>("fmi2Instantiate");
 }
 
-fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_library> slib):
-    lib(std::move(slib))
+fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_library> slib,
+                                       bool getAndSetState,
+                                       bool serializeState,
+                                       bool directionalDerivative):
+    canGetAndSetState(getAndSetState), canSerializeState(serializeState),
+    providesDirectionalDerivative(directionalDerivative), lib(std::move(slib))
 {
     // commonFunctions = std::make_shared<fmiCommonFunctions> ();
 
     fmi2SetDebugLogging = lib->get<fmi2SetDebugLoggingTYPE>("fmi2SetDebugLogging");
 
     /* Creation and destruction of FMU instances and setting debug status */
-    if (lib->has("fmi2FreeInstance")) {
-        fmi2FreeInstance = lib->get<fmi2FreeInstanceTYPE>("fmi2FreeInstance");
-    }
+    fmi2FreeInstance = lib->get<fmi2FreeInstanceTYPE>("fmi2FreeInstance");
 
     /* Enter and exit initialization mode, terminate and reset */
     fmi2SetupExperiment = lib->get<fmi2SetupExperimentTYPE>("fmi2SetupExperiment");
@@ -98,17 +123,26 @@ fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_librar
     fmi2SetString = lib->get<fmi2SetStringTYPE>("fmi2SetString");
 
     /* Getting and setting the internal FMU state */
-    fmi2GetFMUstate = lib->get<fmi2GetFMUstateTYPE>("fmi2GetFMUstate");
-    fmi2SetFMUstate = lib->get<fmi2SetFMUstateTYPE>("fmi2SetFMUstate");
-    fmi2FreeFMUstate = lib->get<fmi2FreeFMUstateTYPE>("fmi2FreeFMUstate");
-    fmi2SerializedFMUstateSize =
-        lib->get<fmi2SerializedFMUstateSizeTYPE>("fmi2SerializedFMUstateSize");
-    fmi2SerializeFMUstate = lib->get<fmi2SerializeFMUstateTYPE>("fmi2SerializeFMUstate");
-    fmi2DeSerializeFMUstate = lib->get<fmi2DeSerializeFMUstateTYPE>("fmi2DeSerializeFMUstate");
+    if (canGetAndSetState) {
+        fmi2GetFMUstate = lib->get<fmi2GetFMUstateTYPE>("fmi2GetFMUstate");
+        fmi2SetFMUstate = lib->get<fmi2SetFMUstateTYPE>("fmi2SetFMUstate");
+        fmi2FreeFMUstate = lib->get<fmi2FreeFMUstateTYPE>("fmi2FreeFMUstate");
+    }
+    if (canSerializeState) {
+        if (!canGetAndSetState) {
+            throw std::runtime_error("FMI 2 state serialization requires state support");
+        }
+        fmi2SerializedFMUstateSize =
+            lib->get<fmi2SerializedFMUstateSizeTYPE>("fmi2SerializedFMUstateSize");
+        fmi2SerializeFMUstate = lib->get<fmi2SerializeFMUstateTYPE>("fmi2SerializeFMUstate");
+        fmi2DeSerializeFMUstate = lib->get<fmi2DeSerializeFMUstateTYPE>("fmi2DeSerializeFMUstate");
+    }
 
     /* Getting partial derivatives */
-    fmi2GetDirectionalDerivative =
-        lib->get<fmi2GetDirectionalDerivativeTYPE>("fmi2GetDirectionalDerivative");
+    if (providesDirectionalDerivative) {
+        fmi2GetDirectionalDerivative =
+            lib->get<fmi2GetDirectionalDerivativeTYPE>("fmi2GetDirectionalDerivative");
+    }
 }
 
 fmiModelExchangeFunctions::fmiModelExchangeFunctions(
@@ -133,23 +167,33 @@ fmiModelExchangeFunctions::fmiModelExchangeFunctions(
         lib->get<fmi2GetNominalsOfContinuousStatesTYPE>("fmi2GetNominalsOfContinuousStates");
 }
 
-fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> slib):
+fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> slib,
+                                     bool interpolateInputs,
+                                     int maxOutputDerivativeOrder,
+                                     bool asynchronous):
     lib(std::move(slib))
 {
-    fmi2SetRealInputDerivatives =
-        lib->get<fmi2SetRealInputDerivativesTYPE>("fmi2SetRealInputDerivatives");
-    fmi2GetRealOutputDerivatives =
-        lib->get<fmi2GetRealOutputDerivativesTYPE>("fmi2GetRealOutputDerivatives");
+    if (interpolateInputs) {
+        fmi2SetRealInputDerivatives =
+            lib->get<fmi2SetRealInputDerivativesTYPE>("fmi2SetRealInputDerivatives");
+    }
+    if (maxOutputDerivativeOrder > 0) {
+        fmi2GetRealOutputDerivatives =
+            lib->get<fmi2GetRealOutputDerivativesTYPE>("fmi2GetRealOutputDerivatives");
+    }
 
     fmi2DoStep = lib->get<fmi2DoStepTYPE>("fmi2DoStep");
-    fmi2CancelStep = lib->get<fmi2CancelStepTYPE>("fmi2CancelStep");
+    fmi2CancelStep = optionalFunction<fmi2CancelStepTYPE>(lib, "fmi2CancelStep");
 
     /* Inquire slave status */
-    fmi2GetStatus = lib->get<fmi2GetStatusTYPE>("fmi2GetStatus");
-    fmi2GetRealStatus = lib->get<fmi2GetRealStatusTYPE>("fmi2GetRealStatus");
-    fmi2GetIntegerStatus = lib->get<fmi2GetIntegerStatusTYPE>("fmi2GetIntegerStatus");
-    fmi2GetBooleanStatus = lib->get<fmi2GetBooleanStatusTYPE>("fmi2GetBooleanStatus");
-    fmi2GetStringStatus = lib->get<fmi2GetStringStatusTYPE>("fmi2GetStringStatus");
+    fmi2GetStatus = optionalFunction<fmi2GetStatusTYPE>(lib, "fmi2GetStatus");
+    fmi2GetRealStatus = optionalFunction<fmi2GetRealStatusTYPE>(lib, "fmi2GetRealStatus");
+    fmi2GetIntegerStatus = optionalFunction<fmi2GetIntegerStatusTYPE>(lib, "fmi2GetIntegerStatus");
+    fmi2GetBooleanStatus = optionalFunction<fmi2GetBooleanStatusTYPE>(lib, "fmi2GetBooleanStatus");
+    fmi2GetStringStatus = optionalFunction<fmi2GetStringStatusTYPE>(lib, "fmi2GetStringStatus");
+    if (asynchronous && (!fmi2CancelStep || !fmi2GetStatus)) {
+        throw std::runtime_error("FMI 2 asynchronous stepping requires cancellation and status functions");
+    }
 }
 
 FmiLibrary::FmiLibrary(): logger(std::make_shared<FmiLogger>())
@@ -200,6 +244,11 @@ void FmiLibrary::close()
 bool FmiLibrary::checkFlag(fmuCapabilityFlags flag) const
 {
     return information->checkFlag(flag);
+}
+
+bool FmiLibrary::checkFlag(fmuCapabilityFlags flag, fmu_type interfaceType) const
+{
+    return information->checkFlag(flag, interfaceType);
 }
 
 bool FmiLibrary::isSoLoaded(fmu_type type) const
@@ -403,6 +452,10 @@ void FmiLibrary::loadSharedLibrary(fmu_type type)
     if (isSoLoaded(type)) {
         return;
     }
+    close();
+    if (type == +fmu_type::unknown) {
+        type = checkFlag(modelExchangeCapable) ? fmu_type::modelExchange : fmu_type::cosimulation;
+    }
     auto sopath = findSoPath(type);
     bool loaded = false;
     if (!sopath.empty()) {
@@ -413,14 +466,31 @@ void FmiLibrary::loadSharedLibrary(fmu_type type)
     }
     if (loaded) {
         baseFunctions = fmiBaseFunctions(lib);
-        commonFunctions = std::make_shared<fmiCommonFunctions>(lib);
+        const auto* version = baseFunctions.fmi2GetVersion();
+        if (version == nullptr || std::string_view(version) != "2.0") {
+            close();
+            throw std::runtime_error("FMI 2 binary reports an incompatible version");
+        }
+        commonFunctions = std::make_shared<fmiCommonFunctions>(
+            lib,
+            checkFlag(canGetAndSetFMUstate, type),
+            checkFlag(canSerializeFMUstate, type),
+            checkFlag(providesDirectionalDerivative, type));
+        if (callbacks) {
+            commonFunctions->callbacks = callbacks;
+            commonFunctions->logger = logger;
+        }
         // Only load one or the other
-        if (checkFlag(modelExchangeCapable) && type._value != fmu_type::cosimulation) {
+        if (checkFlag(modelExchangeCapable) && type == +fmu_type::modelExchange) {
             ModelExchangeFunctions = std::make_shared<fmiModelExchangeFunctions>(lib);
             soMeLoaded = true;
             soCoSimLoaded = false;
-        } else if (checkFlag(coSimulationCapable)) {
-            CoSimFunctions = std::make_shared<fmiCoSimFunctions>(lib);
+        } else if (checkFlag(coSimulationCapable) && type == +fmu_type::cosimulation) {
+            CoSimFunctions = std::make_shared<fmiCoSimFunctions>(
+                lib,
+                checkFlag(canInterpolateInputs, type),
+                information->getMaxOutputDerivativeOrder(),
+                checkFlag(canRunAsynchronously, type));
             soCoSimLoaded = true;
             soMeLoaded = false;
         }
@@ -458,6 +528,9 @@ path FmiLibrary::findSoPath(fmu_type type)
                 return path{};
             }
             break;
+    }
+    if (!validModelIdentifier(identifier)) {
+        return {};
     }
     if constexpr (sizeof(void*) == 8) {
 #ifdef _WIN32
@@ -511,6 +584,8 @@ void FmiLibrary::makeCallbackFunctions()
     callbacks->freeMemory = &free;
     callbacks->logger = &loggerFunc;
     callbacks->componentEnvironment = static_cast<void*>(logger.get());
+    commonFunctions->callbacks = callbacks;
+    commonFunctions->logger = logger;
 }
 
 void FmiLogger::logMessage(std::string_view category, std::string_view message) const
@@ -539,28 +614,26 @@ void loggerFunc(fmi2ComponentEnvironment compEnv,
                 [[maybe_unused]] fmi2Status status,
                 [[maybe_unused]] fmi2String category,
                 fmi2String message,
-                ...)
+                ...) noexcept
 {
-    std::string temp;
-    temp.reserve(cStringBufferSize);
+    std::array<char, cStringBufferSize> buffer{};
     va_list arglist;
     va_start(arglist, message);
-    temp.resize_and_overwrite(cStringBufferSize, [&](char* buffer, std::size_t size) {
-        const int written = vsnprintf(buffer, size, message, arglist);
-        if (written < 0) {
-            return std::size_t{0};
-        }
-        return std::min(static_cast<std::size_t>(written), size - 1);
-    });
+    const int written = message == nullptr ? 0 : std::vsnprintf(buffer.data(), buffer.size(), message, arglist);
     va_end(arglist);
-
-    auto* logger = reinterpret_cast<FmiLogger*>(compEnv);
-    const auto logMessage =
-        std::format("{}({}):{}", instanceName, std::to_underlying(status), temp);
-    if (logger != nullptr && logger->check()) {
-        logger->logMessage(category, logMessage);
-    } else {
-        std::cout << logMessage << '\n';
-        std::cout.flush();
+    try {
+        const std::string text = written < 0 ? "" : buffer.data();
+        auto* logger = static_cast<FmiLogger*>(compEnv);
+        const auto logMessage =
+            std::format("{}({}):{}", instanceName == nullptr ? "" : instanceName, std::to_underlying(status), text);
+        if (logger != nullptr && logger->check()) {
+            logger->logMessage(category == nullptr ? "" : category, logMessage);
+        } else {
+            std::cout << logMessage << '\n';
+            std::cout.flush();
+        }
+    }
+    catch (...) {
+        static_cast<void>(std::fputs("Failed to forward FMI 2 log message\n", stderr));
     }
 }

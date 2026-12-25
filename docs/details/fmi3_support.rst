@@ -22,6 +22,11 @@ and structural reconfiguration remain future work. System files can mix FMI 2
 and FMI 3 FMUs; per-FMU configuration files and nonzero start times are not yet
 supported for FMI 3.
 
+The importer also offers ``saveState()`` and ``restoreState()`` for
+co-simulation FMUs that advertise state support. Saved states retain the
+originating instance until released and can only be restored to that instance.
+This API does not enable HELICS rollback automatically.
+
 When tests are enabled, the reference FMU submodule builds FMI 2 and FMI 3
 fixtures in separate CMake build trees. Tests cover metadata, binary loading,
 instance lifetime, value exchange, internal events, resources, HELICS time

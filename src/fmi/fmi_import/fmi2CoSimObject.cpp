@@ -49,6 +49,9 @@ fmi2CoSimObject::fmi2CoSimObject(const std::string& fmuname,
 
 void fmi2CoSimObject::setInputDerivatives(int order, const fmi2Real dIdt[])
 {
+    if (!CoSimFunctions->fmi2SetRealInputDerivatives) {
+        throw std::runtime_error("FMI 2 input derivatives are not available");
+    }
     const auto refs = derivativeReferences(activeInputs, order);
     const std::vector<fmi2Integer> orders(refs.size(), order);
     auto ret = CoSimFunctions->fmi2SetRealInputDerivatives(
@@ -59,6 +62,9 @@ void fmi2CoSimObject::setInputDerivatives(int order, const fmi2Real dIdt[])
 }
 void fmi2CoSimObject::getOutputDerivatives(int order, fmi2Real dOdt[]) const
 {
+    if (!CoSimFunctions->fmi2GetRealOutputDerivatives) {
+        throw std::runtime_error("FMI 2 output derivatives are not available");
+    }
     const auto refs = derivativeReferences(activeOutputs, order);
     const std::vector<fmi2Integer> orders(refs.size(), order);
     auto ret = CoSimFunctions->fmi2GetRealOutputDerivatives(
@@ -71,6 +77,9 @@ void fmi2CoSimObject::doStep(fmi2Real currentCommunicationPoint,
                              fmi2Real communicationStepSize,
                              bool noSetFMUStatePriorToCurrentPoint)
 {
+    if (stepPending) {
+        throw std::runtime_error("FMI 2 step is still pending");
+    }
     auto ret = CoSimFunctions->fmi2DoStep(comp,
                                           currentCommunicationPoint,
                                           communicationStepSize,
@@ -87,6 +96,9 @@ void fmi2CoSimObject::doStep(fmi2Real currentCommunicationPoint,
 }
 void fmi2CoSimObject::cancelStep()
 {
+    if (!stepPending || !CoSimFunctions->fmi2CancelStep) {
+        throw std::runtime_error("FMI 2 step cancellation is not available");
+    }
     auto ret = CoSimFunctions->fmi2CancelStep(comp);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -98,6 +110,9 @@ void fmi2CoSimObject::cancelStep()
 
 fmi2Real fmi2CoSimObject::getLastStepTime() const
 {
+    if (!CoSimFunctions->fmi2GetRealStatus) {
+        throw std::runtime_error("FMI 2 real status is not available");
+    }
     fmi2Real lastTime;
     auto ret =
         CoSimFunctions->fmi2GetRealStatus(comp, fmi2StatusKind::fmi2LastSuccessfulTime, &lastTime);
@@ -110,6 +125,9 @@ fmi2Real fmi2CoSimObject::getLastStepTime() const
 bool fmi2CoSimObject::isPending()
 {
     if (stepPending) {
+        if (!CoSimFunctions->fmi2GetStatus) {
+            throw std::runtime_error("FMI 2 asynchronous status is not available");
+        }
         fmi2Status status;
         auto ret = CoSimFunctions->fmi2GetStatus(comp, fmi2StatusKind::fmi2DoStepStatus, &status);
         if (ret != fmi2Status::fmi2OK) {
@@ -128,6 +146,9 @@ bool fmi2CoSimObject::isPending()
 std::string fmi2CoSimObject::getStatus() const
 {
     if (stepPending) {
+        if (!CoSimFunctions->fmi2GetStringStatus) {
+            throw std::runtime_error("FMI 2 string status is not available");
+        }
         fmi2String status;
         auto ret =
             CoSimFunctions->fmi2GetStringStatus(comp, fmi2StatusKind::fmi2PendingStatus, &status);

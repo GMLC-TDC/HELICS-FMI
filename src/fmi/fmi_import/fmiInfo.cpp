@@ -84,11 +84,12 @@ void loadFmuFlag(std::bitset<32>& capabilities, const ReaderAttribute& att)
         {"canHandleVariableCommunicationStepSize", canHandleVariableCommunicationStepSize},
         {"canInterpolateInputs", canInterpolateInputs},
         {"canRunAsynchronously", canRunAsynchronously},
+        {"canRunAsynchronuously", canRunAsynchronously},
         {"canBeInstantiatedOnlyOncePerProcess", canBeInstantiatedOnlyOncePerProcess},
         {"canNotUseMemoryManagementFunctions", canNotUseMemoryManagementFunctions}};
     auto fnd = flagMap.find(att.getName());
     if (fnd != flagMap.end()) {
-        capabilities.set(fnd->second, (att.getText() == "true"));
+        capabilities.set(fnd->second, att.getText() == "true" || att.getText() == "1");
     }
 }
 }  // namespace
@@ -96,6 +97,17 @@ void loadFmuFlag(std::bitset<32>& capabilities, const ReaderAttribute& att)
 bool FmiInfo::checkFlag(fmuCapabilityFlags flag) const
 {
     return capabilities[flag];
+}
+
+bool FmiInfo::checkFlag(fmuCapabilityFlags flag, fmu_type interfaceType) const
+{
+    if (interfaceType == +fmu_type::modelExchange) {
+        return meCapabilities[flag];
+    }
+    if (interfaceType == +fmu_type::cosimulation) {
+        return csCapabilities[flag];
+    }
+    return checkFlag(flag);
 }
 
 int FmiInfo::getCounts(fmiVariableType countType) const
@@ -327,6 +339,7 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
     }
     if (reader->hasElement("ModelExchange")) {
         capabilities.set(modelExchangeCapable, true);
+        meCapabilities.set(modelExchangeCapable);
         reader->moveToFirstChild("ModelExchange");
         att = reader->getFirstAttribute();
         while (att.isValid()) {
@@ -334,7 +347,7 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
                 headerInfo["MEIdentifier"] = att.getText();
                 headerInfo["meidentifier"] = att.getText();
             } else {
-                loadFmuFlag(capabilities, att);
+                loadFmuFlag(meCapabilities, att);
             }
 
             att = reader->getNextAttribute();
@@ -344,6 +357,7 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
     if (reader->hasElement("CoSimulation")) {
         reader->moveToFirstChild("CoSimulation");
         capabilities.set(coSimulationCapable, true);
+        csCapabilities.set(coSimulationCapable);
         att = reader->getFirstAttribute();
         while (att.isValid()) {
             if (att.getName() == "modelIdentifier") {
@@ -352,13 +366,14 @@ void FmiInfo::loadFmiHeader(std::shared_ptr<ReaderElement>& reader)
             } else if (att.getName() == "maxOutputDerivativeOrder") {
                 maxOrder = std::stoi(att.getText());
             } else {
-                loadFmuFlag(capabilities, att);
+                loadFmuFlag(csCapabilities, att);
             }
 
             att = reader->getNextAttribute();
         }
         reader->moveToParent();
     }
+    capabilities |= meCapabilities | csCapabilities;
     if (reader->hasElement("DefaultExperiment")) {
         reader->moveToFirstChild("DefaultExperiment");
         att = reader->getFirstAttribute();
