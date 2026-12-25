@@ -11,9 +11,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <ranges>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,14 +26,20 @@ fmi2Object::fmi2Object(const std::string& fmuname,
                        std::shared_ptr<const fmiCommonFunctions> comFunc):
     comp(cmp), info(std::move(keyInfo)), commonFunctions(std::move(comFunc)), name(fmuname)
 {
+    componentOwner =
+        std::shared_ptr<void>(comp, [functions = commonFunctions, skip = noFree](void* ptr) {
+            if (!*skip && ptr != nullptr) {
+                try {
+                    functions->fmi2FreeInstance(ptr);
+                }
+                catch (...) {
+                    static_cast<void>(std::fputs("Failed to free FMI 2 instance\n", stderr));
+                }
+            }
+        });
 }
 
-fmi2Object::~fmi2Object()
-{
-    if (!noFree && commonFunctions->fmi2FreeInstance) {
-        commonFunctions->fmi2FreeInstance(comp);
-    }
-}
+fmi2Object::~fmi2Object() = default;
 
 void fmi2Object::setupExperiment()
 {
@@ -219,7 +227,7 @@ bool fmi2Object::setFlag(const std::string& param, bool val)
         return true;
     }
     if (param == "no_free") {
-        noFree = val;
+        *noFree = val;
         return true;
     }
     const auto& ref = info->getVariableInfo(param);
@@ -242,6 +250,9 @@ bool fmi2Object::setFlag(const std::string& param, bool val)
 
 void fmi2Object::getFMUState(fmi2FMUstate* FMUstate)
 {
+    if (!commonFunctions->canGetAndSetState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 FMU state is not available or output is null");
+    }
     auto ret = commonFunctions->fmi2GetFMUstate(comp, FMUstate);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -249,14 +260,66 @@ void fmi2Object::getFMUState(fmi2FMUstate* FMUstate)
 }
 void fmi2Object::setFMUState(fmi2FMUstate FMUstate)
 {
+    if (!commonFunctions->canGetAndSetState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 FMU state is not available or is null");
+    }
     auto ret = commonFunctions->fmi2SetFMUstate(comp, FMUstate);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
     }
 }
 
+void fmi2Object::freeFMUState(fmi2FMUstate* FMUstate)
+{
+    if (!commonFunctions->canGetAndSetState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 FMU state is not available or output is null");
+    }
+    const auto ret = commonFunctions->fmi2FreeFMUstate(comp, FMUstate);
+    if (ret != fmi2Status::fmi2OK) {
+        handleNonOKReturnValues(ret);
+    }
+}
+
+Fmi2SavedState fmi2Object::saveState()
+{
+    fmi2FMUstate raw{nullptr};
+    getFMUState(&raw);
+    if (raw == nullptr) {
+        throw std::runtime_error("FMI 2 returned a null FMU state");
+    }
+    Fmi2SavedState result;
+    result.component = comp;
+    result.mode = currentMode;
+    result.state = std::shared_ptr<void>(
+        raw, [owner = componentOwner, functions = commonFunctions](void* ptr) {
+            // The captured owner keeps the instance alive until the state is freed.
+            static_cast<void>(owner);
+            try {
+                if (functions->fmi2FreeFMUstate(owner.get(), &ptr) > fmi2Status::fmi2Warning) {
+                    static_cast<void>(std::fputs("Unable to free FMI 2 state\n", stderr));
+                }
+            }
+            catch (...) {
+                static_cast<void>(std::fputs("Unable to free FMI 2 state\n", stderr));
+            }
+        });
+    return result;
+}
+
+void fmi2Object::restoreState(const Fmi2SavedState& state)
+{
+    if (!state || state.component != comp) {
+        throw std::invalid_argument("FMI 2 state belongs to a different instance or is empty");
+    }
+    setFMUState(state.state.get());
+    currentMode = state.mode;
+}
+
 size_t fmi2Object::serializedStateSize(fmi2FMUstate FMUstate)
 {
+    if (!commonFunctions->canSerializeState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 state serialization is not available or state is null");
+    }
     size_t size{};
     auto ret = commonFunctions->fmi2SerializedFMUstateSize(comp, FMUstate, &size);
     if (ret != fmi2Status::fmi2OK) {
@@ -266,6 +329,9 @@ size_t fmi2Object::serializedStateSize(fmi2FMUstate FMUstate)
 }
 void fmi2Object::serializeState(fmi2FMUstate FMUstate, fmi2Byte serializedState[], size_t size)
 {
+    if (!commonFunctions->canSerializeState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 state serialization is not available or state is null");
+    }
     auto ret = commonFunctions->fmi2SerializeFMUstate(comp, FMUstate, serializedState, size);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -275,6 +341,9 @@ void fmi2Object::deSerializeState(const fmi2Byte serializedState[],
                                   size_t size,
                                   fmi2FMUstate* FMUstate)
 {
+    if (!commonFunctions->canSerializeState || FMUstate == nullptr) {
+        throw std::runtime_error("FMI 2 state deserialization is not available or output is null");
+    }
     auto ret = commonFunctions->fmi2DeSerializeFMUstate(comp, serializedState, size, FMUstate);
     if (ret != fmi2Status::fmi2OK) {
         handleNonOKReturnValues(ret);
@@ -287,6 +356,9 @@ void fmi2Object::getDirectionalDerivative(const fmi2ValueReference vUnknown_ref[
                                           const fmi2Real dvKnown[],
                                           fmi2Real dvUnknown[])
 {
+    if (!commonFunctions->providesDirectionalDerivative) {
+        throw std::runtime_error("FMI 2 directional derivatives are not available");
+    }
     auto ret = commonFunctions->fmi2GetDirectionalDerivative(
         comp, vUnknown_ref, nUnknown, vKnown_ref, unknown, dvKnown, dvUnknown);
     if (ret != fmi2Status::fmi2OK) {
@@ -296,6 +368,9 @@ void fmi2Object::getDirectionalDerivative(const fmi2ValueReference vUnknown_ref[
 
 fmi2Real fmi2Object::getPartialDerivative(int index_x, int index_y, double deltax)
 {
+    if (!commonFunctions->providesDirectionalDerivative) {
+        throw std::runtime_error("FMI 2 directional derivatives are not available");
+    }
     double deltay{};
     auto ret =
         commonFunctions->fmi2GetDirectionalDerivative(comp,

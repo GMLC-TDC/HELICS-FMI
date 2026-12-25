@@ -20,6 +20,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 class readerElement;
 
 class fmi2functions;
+class FmiLogger;
 
 namespace boost {
 namespace dll {
@@ -75,10 +76,19 @@ class fmiCommonFunctions {
 
     /* Getting partial derivatives */
     std::function<fmi2GetDirectionalDerivativeTYPE> fmi2GetDirectionalDerivative;
+    bool canGetAndSetState{false};
+    bool canSerializeState{false};
+    bool providesDirectionalDerivative{false};
+    // Keep the callback table and its environment alive for every instance.
+    std::shared_ptr<fmi2CallbackFunctions> callbacks;
+    std::shared_ptr<FmiLogger> logger;
     std::shared_ptr<boost::dll::shared_library> lib;
 
     fmiCommonFunctions() = default;
-    fmiCommonFunctions(std::shared_ptr<boost::dll::shared_library> lib);
+    fmiCommonFunctions(std::shared_ptr<boost::dll::shared_library> lib,
+                       bool getAndSetState,
+                       bool serializeState,
+                       bool directionalDerivative);
 };
 
 /**container class for functions that are specific to model exchange*/
@@ -124,7 +134,10 @@ class fmiCoSimFunctions {
     std::shared_ptr<boost::dll::shared_library> lib;
 
     fmiCoSimFunctions() = default;
-    fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> lib);
+    fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> lib,
+                      bool interpolateInputs,
+                      int maxOutputDerivativeOrder,
+                      bool asynchronous);
 };
 
 // forward declarations NOTE:: may move around later
@@ -196,6 +209,7 @@ class FmiLibrary {
     void loadSharedLibrary(fmu_type type = fmu_type::unknown);
 
     bool checkFlag(fmuCapabilityFlags flag) const;
+    bool checkFlag(fmuCapabilityFlags flag, fmu_type interfaceType) const;
 
     std::unique_ptr<fmi2ModelExchangeObject> createModelExchangeObject(const std::string& name);
     std::unique_ptr<fmi2CoSimObject> createCoSimulationObject(const std::string& name);
@@ -263,4 +277,4 @@ void loggerFunc(fmi2ComponentEnvironment compEnv,
                 fmi2Status status,
                 fmi2String category,
                 fmi2String message,
-                ...);
+                ...) noexcept;

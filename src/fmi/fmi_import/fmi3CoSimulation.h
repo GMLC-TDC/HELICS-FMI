@@ -13,6 +13,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -28,6 +29,25 @@ struct StepResult {
     bool terminateRequested{false};
 };
 
+/** A saved state keeps the originating FMU instance and binary alive. */
+class SavedState {
+  public:
+    SavedState() = default;
+    SavedState(SavedState&&) noexcept = default;
+    SavedState& operator=(SavedState&&) noexcept = default;
+    SavedState(const SavedState&) = delete;
+    SavedState& operator=(const SavedState&) = delete;
+    explicit operator bool() const noexcept { return static_cast<bool>(state); }
+
+  private:
+    friend class CoSimulation;
+    std::shared_ptr<void> state;
+    fmi3Instance instance{nullptr};
+    double time{};
+    bool valuesSet{};
+    std::optional<double> fixedStep;
+};
+
 /** An FMI 3 co-simulation instance. The extracted FMU must outlive this object. */
 class CoSimulation {
   public:
@@ -38,7 +58,7 @@ class CoSimulation {
     CoSimulation& operator=(const CoSimulation&) = delete;
 
     const ModelDescription& description() const { return model; }
-    void setLogger(Logger logger) { logCallback = std::move(logger); }
+    void setLogger(Logger logger);
     void enterInitialization(double start, double stop);
     void exitInitialization();
     StepResult step(double current, double stepSize);
@@ -46,6 +66,8 @@ class CoSimulation {
     void set(const Variable& variable, const Value& value);
     void setFromString(const std::string& name, const std::string& value);
     void terminate();
+    SavedState saveState();
+    void restoreState(const SavedState& saved);
     static bool supportsVariable(const Variable& variable);
 
   private:
@@ -64,9 +86,9 @@ class CoSimulation {
                                    fmi3Boolean* earlyReturnRequested,
                                    fmi3Float64* earlyReturnTime) noexcept;
     ModelDescription model;
-    Binary binary;
+    struct Runtime;
+    std::shared_ptr<Runtime> runtime;
     fmi3Instance instance{nullptr};
-    Logger logCallback;
     State state{State::instantiated};
     bool variableStep{false};
     bool valuesSetInStep{false};

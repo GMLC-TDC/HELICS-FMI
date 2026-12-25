@@ -163,7 +163,9 @@ class FmiInfo {
     double fmiVersion{0.0};  //!< the fmi version used
     // int numberOfEvents;  //!< the number of defined events
     int maxOrder{0};  //!< the maximum derivative order for CoSimulation FMU's
-    std::bitset<32> capabilities;  //!< bitset containing the capabilities of the FMU
+    std::bitset<32> capabilities;  //!< union of the interface capabilities
+    std::bitset<32> meCapabilities;
+    std::bitset<32> csCapabilities;
     std::vector<VariableInformation> variables;  //!< information all the defined variables
     std::vector<FmiUnit> units;  //!< all the units defined in the FMU
     std::vector<FmiTypeDefinition> types;  //!< the types defined by the FMU
@@ -199,6 +201,9 @@ class FmiInfo {
     static constexpr int unsupportedVersion{-3};
     /** check if a given flag is set*/
     bool checkFlag(fmuCapabilityFlags flag) const;
+    /** Check a capability for the selected interface. */
+    bool checkFlag(fmuCapabilityFlags flag, fmu_type interfaceType) const;
+    int getMaxOutputDerivativeOrder() const { return maxOrder; }
 
     const FmuDefaultExperiment& getExperiment() const { return defaultExperiment; }
     /** get the counts for various items in a fmu

@@ -16,6 +16,7 @@ set(fmi_test_sources
     fmiTests.cpp
     wrapperTests.cpp
     fmi3Tests.cpp
+    fmiStateTests.cpp
     BouncingBallFMITests.cpp
     ResourceFMITests.cpp
     fmiFailureTests.cpp
@@ -31,9 +32,12 @@ endif()
 
 add_executable(fmi-tests ${fmi_test_sources})
 add_library(fmi3_incomplete_binary SHARED fmi3IncompleteBinary.cpp)
+add_library(fmi2_minimal_binary SHARED fmi2MinimalBinary.cpp)
 add_dependencies(fmi-tests fmi3_incomplete_binary)
+add_dependencies(fmi-tests fmi2_minimal_binary)
 target_compile_definitions(
     fmi-tests PRIVATE -DFMI3_INCOMPLETE_BINARY=\"$<TARGET_FILE:fmi3_incomplete_binary>\"
+                      -DFMI2_MINIMAL_BINARY=\"$<TARGET_FILE:fmi2_minimal_binary>\"
 )
 
 set_target_properties(fmi-tests PROPERTIES FOLDER tests)

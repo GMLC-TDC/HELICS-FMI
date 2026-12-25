@@ -9,16 +9,32 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "FmiHelics.hpp"
 #include "FmiHelicsLogging.hpp"
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
 #include "gmlc/utilities/stringConversion.h"
+#include "gmlc/utilities/stringOps.h"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/helicsTypes.hpp"
+#include "helics/core/CoreTypes.hpp"
+#include "helics/core/helicsTime.hpp"
+#include "helics/helics_enums.h"
 
 #include <algorithm>
-#include <filesystem>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -106,17 +122,19 @@ void CoSimFederate::loadFMUInformation()
     }
 }
 
-static inline int getUnused(const std::vector<int>& usedList)
-{
-    auto ind = std::ranges::find(usedList, 0);
-    return ind - usedList.begin();
-}
+namespace {
+    std::size_t getUnused(const std::vector<int>& usedList)
+    {
+        auto ind = std::ranges::find(usedList, 0);
+        return static_cast<std::size_t>(ind - usedList.begin());
+    }
 
-static inline int findMatch(const std::vector<std::string>& list, const std::string& match)
-{
-    auto ind = std::ranges::find(list, match);
-    return ind - list.begin();
-}
+    std::size_t findMatch(const std::vector<std::string>& list, const std::string& match)
+    {
+        auto ind = std::ranges::find(list, match);
+        return static_cast<std::size_t>(ind - list.begin());
+    }
+}  // namespace
 
 void CoSimFederate::configure(helics::Time step, helics::Time startTime)
 {
@@ -133,8 +151,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& inputInfo = cs->addInputVariable(iname);
             if (inputInfo.index >= 0) {
                 auto index = findMatch(input_list, iname);
-                if (index < static_cast<int>(input_list.size())) {
-                    input_list_used[ii] = 1;
+                if (index < input_list.size()) {
+                    input_list_used[index] = 1;
                 }
             } else {
                 fed.logWarningMessage(iname + " is not a recognized input");
@@ -142,14 +160,14 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             }
         } else {
             auto index = getUnused(input_list_used);
-            if (index < static_cast<int>(input_list.size())) {
+            if (index < input_list.size()) {
                 cs->addInputVariable(input_list[index]);
-                input_list_used[ii] = 1;
+                input_list_used[index] = 1;
             }
         }
         inputs.push_back(inp);
     }
-    int inputIndex = 0;
+    std::size_t inputIndex = 0;
     for (const auto& input : input_list) {
         if (input_list_used[inputIndex] == 0) {
             const auto& inputInfo = cs->addInputVariable(input);
@@ -174,8 +192,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& outputInfo = cs->addOutputVariable(iname);
             if (outputInfo.index >= 0) {
                 auto index = findMatch(output_list, iname);
-                if (index < static_cast<int>(output_list.size())) {
-                    output_list_used[ii] = 1;
+                if (index < output_list.size()) {
+                    output_list_used[index] = 1;
                 }
             } else {
                 fed.logWarningMessage(iname + " is not a recognized output");
@@ -183,14 +201,14 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             }
         } else {
             auto index = getUnused(output_list_used);
-            if (index < static_cast<int>(output_list.size())) {
+            if (index < output_list.size()) {
                 cs->addOutputVariable(output_list[index]);
-                output_list_used[ii] = 1;
+                output_list_used[index] = 1;
             }
         }
         pubs.push_back(pub);
     }
-    int outIndex = 0;
+    std::size_t outIndex = 0;
 
     for (const auto& output : output_list) {
         if (output_list_used[outIndex] == 0) {
@@ -215,7 +233,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
         auto tstep = fed.getTimeProperty(HELICS_PROPERTY_TIME_PERIOD);
         step = (tstep > helics::timeEpsilon) ? tstep : helics::Time(0.2);
     }
-    fed.setProperty(HELICS_PROPERTY_TIME_PERIOD, step);
+    // Request each communication point explicitly so incoming events can grant
+    // an earlier time. Preserve any period configured by the caller.
     stepTime = step;
     LOG_FED_SUMMARY(
         std::format("\n  co sim federate:\n\t{} inputs\n\t{} publications\n\tstep size={}",
@@ -342,6 +361,17 @@ void CoSimFederate::logMessage(int helicsLogLevel, std::string_view message)
 
 void CoSimFederate::run(helics::Time stop)
 {
+    try {
+        runSimulation(stop);
+    }
+    catch (const std::exception& error) {
+        fed.localError(56, error.what());
+        fed.finalize();
+    }
+}
+
+void CoSimFederate::runSimulation(helics::Time stop)
+{
     std::ofstream ofile;
 
     if (captureOutput) {
@@ -362,17 +392,31 @@ void CoSimFederate::run(helics::Time stop)
     cs->setMode(FmuMode::STEP);
 
     helics::Time currentTime = helics::timeZero;
-    while (currentTime + timeBias + stepTime <= stop) {
-        try {
-            cs->doStep(static_cast<double>(currentTime + timeBias),
-                       static_cast<double>(stepTime),
-                       fmi2True);
+    const bool variableStep = cs->fmuInformation().checkFlag(canHandleVariableCommunicationStepSize,
+                                                             fmu_type::cosimulation);
+    while (currentTime < stop) {
+        const auto target = std::min(currentTime + stepTime, stop);
+        const auto granted = fed.requestTime(target);
+        if (granted <= currentTime || granted > stop) {
+            throw std::runtime_error("HELICS did not grant a valid FMI 2 communication time");
         }
-        catch (const fmiException& fe) {
-            fed.localError(56, fe.what());
-            break;
+        const auto step = static_cast<double>(granted - currentTime);
+        const auto requested = static_cast<double>(stepTime);
+        if (!variableStep && std::abs(step - requested) > 1e-12 * std::max(1.0, requested)) {
+            throw std::runtime_error("FMI 2 FMU does not support variable communication steps");
         }
-        currentTime = fed.requestNextStep();
+        const bool canRestore =
+            cs->fmuInformation().checkFlag(canGetAndSetFMUstate, fmu_type::cosimulation);
+        cs->doStep(static_cast<double>(currentTime + timeBias), step, !canRestore);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (cs->isPending()) {
+            if (std::chrono::steady_clock::now() >= deadline) {
+                cs->cancelStep();
+                throw std::runtime_error("FMI 2 asynchronous step timed out");
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        currentTime = granted;
         if (!pubs.empty()) {
             // get the values to publish
             for (std::size_t ii = 0; ii < pubs.size(); ++ii) {
