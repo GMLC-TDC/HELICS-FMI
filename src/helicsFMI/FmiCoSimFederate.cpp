@@ -13,8 +13,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
-#include "gmlc/utilities/stringOps.h"
 #include "gmlc/utilities/stringConversion.h"
+#include "gmlc/utilities/stringOps.h"
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/helicsTypes.hpp"
 #include "helics/core/CoreTypes.hpp"
@@ -123,17 +123,17 @@ void CoSimFederate::loadFMUInformation()
 }
 
 namespace {
-std::size_t getUnused(const std::vector<int>& usedList)
-{
-    auto ind = std::ranges::find(usedList, 0);
-    return static_cast<std::size_t>(ind - usedList.begin());
-}
+    std::size_t getUnused(const std::vector<int>& usedList)
+    {
+        auto ind = std::ranges::find(usedList, 0);
+        return static_cast<std::size_t>(ind - usedList.begin());
+    }
 
-std::size_t findMatch(const std::vector<std::string>& list, const std::string& match)
-{
-    auto ind = std::ranges::find(list, match);
-    return static_cast<std::size_t>(ind - list.begin());
-}
+    std::size_t findMatch(const std::vector<std::string>& list, const std::string& match)
+    {
+        auto ind = std::ranges::find(list, match);
+        return static_cast<std::size_t>(ind - list.begin());
+    }
 }  // namespace
 
 void CoSimFederate::configure(helics::Time step, helics::Time startTime)
