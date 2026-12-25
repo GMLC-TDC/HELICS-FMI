@@ -5,10 +5,10 @@ for Sustainable Energy, LLC. See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "Fmi3CoSimFederate.hpp"
+
 #include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi3FunctionTypes.h"
-
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/helicsTypes.hpp"
 #include "helics/core/CoreTypes.hpp"
