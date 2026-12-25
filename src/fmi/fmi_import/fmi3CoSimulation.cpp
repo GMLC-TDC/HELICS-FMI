@@ -6,6 +6,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "fmi3CoSimulation.h"
 
+#include "fmi3Binary.h"
 #include "fmi3FunctionTypes.h"
 #include "fmi3ModelDescription.h"
 #include "fmi3PlatformTypes.h"

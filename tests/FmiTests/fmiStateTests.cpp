@@ -6,8 +6,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 
 #include "fmi/fmi_import/fmi3CoSimulation.h"
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "fmi2FunctionTypes.h"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
@@ -20,8 +23,6 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <utility>
-#include <variant>
 
 TEST(fmi2Capabilities, keepsInterfaceFlagsSeparate)
 {
@@ -63,7 +64,7 @@ TEST(fmi2Binary, rejectsPathTraversalInModelIdentifier)
 TEST(fmi2Capabilities, onlyRequiresAdvertisedStateFunctions)
 {
     auto library = std::make_shared<boost::dll::shared_library>(FMI2_MINIMAL_BINARY);
-    fmiCommonFunctions functions(library, false, false, false);
+    const fmiCommonFunctions functions(library, false, false, false);
     EXPECT_TRUE(static_cast<bool>(functions.fmi2FreeInstance));
     EXPECT_FALSE(static_cast<bool>(functions.fmi2GetFMUstate));
     EXPECT_FALSE(static_cast<bool>(functions.fmi2GetDirectionalDerivative));
@@ -103,8 +104,8 @@ TEST(fmi2State, restoresAndKeepsInstanceAlive)
     object->restoreState(saved);
     EXPECT_DOUBLE_EQ(object->get<double>("Float64_continuous_output"), 1.0);
     object->doStep(0.1, 0.1, true);
-    object.reset();
-    other.reset();
+    object = nullptr;
+    other = nullptr;
     saved = Fmi2SavedState{};
 }
 
@@ -147,9 +148,9 @@ TEST(fmi3State, rejectsUnadvertisedStateSupport)
     input.close();
     const std::string enabled = "canGetAndSetFMUState=\"true\"";
     const std::string disabled = "canGetAndSetFMUState=\"false\"";
-    const auto cs = xml.find("<CoSimulation");
-    ASSERT_NE(cs, std::string::npos);
-    const auto pos = xml.find(enabled, cs);
+    const auto coSimulation = xml.find("<CoSimulation");
+    ASSERT_NE(coSimulation, std::string::npos);
+    const auto pos = xml.find(enabled, coSimulation);
     ASSERT_NE(pos, std::string::npos);
     xml.replace(pos, enabled.size(), disabled);
     std::ofstream(description) << xml;

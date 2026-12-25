@@ -9,19 +9,31 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "FmiHelics.hpp"
 #include "FmiHelicsLogging.hpp"
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "gmlc/utilities/stringOps.h"
 #include "gmlc/utilities/stringConversion.h"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/helicsTypes.hpp"
+#include "helics/core/CoreTypes.hpp"
+#include "helics/core/helicsTime.hpp"
+#include "helics/helics_enums.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <filesystem>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -110,17 +122,19 @@ void CoSimFederate::loadFMUInformation()
     }
 }
 
-static inline int getUnused(const std::vector<int>& usedList)
+namespace {
+std::size_t getUnused(const std::vector<int>& usedList)
 {
     auto ind = std::ranges::find(usedList, 0);
-    return ind - usedList.begin();
+    return static_cast<std::size_t>(ind - usedList.begin());
 }
 
-static inline int findMatch(const std::vector<std::string>& list, const std::string& match)
+std::size_t findMatch(const std::vector<std::string>& list, const std::string& match)
 {
     auto ind = std::ranges::find(list, match);
-    return ind - list.begin();
+    return static_cast<std::size_t>(ind - list.begin());
 }
+}  // namespace
 
 void CoSimFederate::configure(helics::Time step, helics::Time startTime)
 {
@@ -137,8 +151,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& inputInfo = cs->addInputVariable(iname);
             if (inputInfo.index >= 0) {
                 auto index = findMatch(input_list, iname);
-                if (index < static_cast<int>(input_list.size())) {
-                    input_list_used[ii] = 1;
+                if (index < input_list.size()) {
+                    input_list_used[index] = 1;
                 }
             } else {
                 fed.logWarningMessage(iname + " is not a recognized input");
@@ -146,14 +160,14 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             }
         } else {
             auto index = getUnused(input_list_used);
-            if (index < static_cast<int>(input_list.size())) {
+            if (index < input_list.size()) {
                 cs->addInputVariable(input_list[index]);
-                input_list_used[ii] = 1;
+                input_list_used[index] = 1;
             }
         }
         inputs.push_back(inp);
     }
-    int inputIndex = 0;
+    std::size_t inputIndex = 0;
     for (const auto& input : input_list) {
         if (input_list_used[inputIndex] == 0) {
             const auto& inputInfo = cs->addInputVariable(input);
@@ -178,8 +192,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& outputInfo = cs->addOutputVariable(iname);
             if (outputInfo.index >= 0) {
                 auto index = findMatch(output_list, iname);
-                if (index < static_cast<int>(output_list.size())) {
-                    output_list_used[ii] = 1;
+                if (index < output_list.size()) {
+                    output_list_used[index] = 1;
                 }
             } else {
                 fed.logWarningMessage(iname + " is not a recognized output");
@@ -187,14 +201,14 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             }
         } else {
             auto index = getUnused(output_list_used);
-            if (index < static_cast<int>(output_list.size())) {
+            if (index < output_list.size()) {
                 cs->addOutputVariable(output_list[index]);
-                output_list_used[ii] = 1;
+                output_list_used[index] = 1;
             }
         }
         pubs.push_back(pub);
     }
-    int outIndex = 0;
+    std::size_t outIndex = 0;
 
     for (const auto& output : output_list) {
         if (output_list_used[outIndex] == 0) {
