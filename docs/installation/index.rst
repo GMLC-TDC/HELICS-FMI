@@ -6,7 +6,7 @@ Requirements
 
 HELICS-FMI requires CMake 3.28 or newer, a compiler and standard library with
 C++23 support, Boost 1.83 or newer, and HELICS 3.7.1 or newer with its C++ and
-apps libraries. The project currently supports FMI 2.
+apps libraries. The project supports FMI 2 and basic FMI 3 co-simulation.
 
 Initialize the repository's submodules before building::
 

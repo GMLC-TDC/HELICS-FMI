@@ -23,6 +23,9 @@ get_target_property(BDIR BouncingBall BINARY_DIR)
 message(STATUS "binary dir = ${BDIR}")
 target_compile_definitions(helics_fmi_test_base INTERFACE -DFMI_REFERENCE_DIR=\"${BDIR}/fmus/\")
 target_compile_definitions(
+    helics_fmi_test_base INTERFACE -DFMI3_REFERENCE_DIR=\"${FMI3_REFERENCE_BUILD_DIR}/fmus/\"
+)
+target_compile_definitions(
     helics_fmi_test_base INTERFACE -DTEST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/test_files/\"
 )
 
@@ -41,3 +44,6 @@ foreach(test_target IN ITEMS fmi-tests helics_fmi-tests helics_fmi_executable-te
 endforeach()
 add_dependencies(helics_fmi_executable-tests helics-fmi)
 add_dependencies(helics_fmi_fail_executable-tests helics-fmi)
+add_dependencies(fmi-tests helics_fmi_reference_fmus3)
+add_dependencies(helics_fmi-tests helics_fmi_reference_fmus3)
+add_dependencies(helics_fmi_executable-tests helics_fmi_reference_fmus3)

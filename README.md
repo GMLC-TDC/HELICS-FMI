@@ -3,7 +3,7 @@
 [![Build Status](https://dev.azure.com/HELICS-test/HELICS_FMI/_apis/build/status/GMLC-TDC.HELICS-FMI?branchName=main)](https://dev.azure.com/HELICS-test/HELICS_FMI/_build/latest?definitionId=8&branchName=main)
 [![pre-commit.ci status](https://results.pre-commit.ci/badge/github/GMLC-TDC/HELICS-FMI/main.svg)](https://results.pre-commit.ci/latest/github/GMLC-TDC/HELICS-FMI/main)
 
-Executable and tools that connect [Functional Mock-up Units (FMUs)](https://fmi-standard.org/) to [HELICS](https://github.com/GMLC-TDC/HELICS). FMI 2.0 is supported; FMI 3 execution is not yet supported.
+Executable and tools that connect [Functional Mock-up Units (FMUs)](https://fmi-standard.org/) to [HELICS](https://github.com/GMLC-TDC/HELICS). FMI 2.0 and basic FMI 3.0 co-simulation are supported. FMI 3 model exchange, clocks, arrays, binary values, and early returns are not yet supported.
 
 ## Building
 

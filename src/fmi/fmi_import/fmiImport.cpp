@@ -162,10 +162,10 @@ FmiLibrary::FmiLibrary(const std::string& fmuPath): FmiLibrary()
     loadFMU(fmuPath);
 }
 
-FmiLibrary::FmiLibrary(const std::string& fmuPath, const std::string& extractPath):
-    extractDirectory(extractPath), fmuName(fmuPath)
+FmiLibrary::FmiLibrary(const std::string& fmuPath, const std::string& extractPath): FmiLibrary()
 {
-    information = std::make_shared<FmiInfo>();
+    extractDirectory = extractPath;
+    fmuName = fmuPath;
     if (!exists(extractDirectory)) {
         create_directories(extractDirectory);
     }
@@ -271,6 +271,10 @@ int FmiLibrary::getCounts(fmiVariableType countType) const
 
 bool FmiLibrary::loadInformation()
 {
+    close();
+    xmlLoaded = false;
+    errorCode = 0;
+    information = std::make_shared<FmiInfo>();
     auto xmlfile = extractDirectory / "modelDescription.xml";
     if (!exists(xmlfile)) {
         auto res = extract();
@@ -281,6 +285,14 @@ bool FmiLibrary::loadInformation()
     const int res = information->loadFile(xmlfile.string());
     if (res != 0) {
         errorCode = res;
+        if (res == FmiInfo::unsupportedVersion) {
+            const auto& version = information->getString("fmiVersion");
+            logMessage(std::format(
+                "Unsupported FMI version '{}': only FMI 2.0 execution is currently supported",
+                version));
+        } else if (res == FmiInfo::invalidVersion) {
+            logMessage("Invalid model description: missing FMI version");
+        }
         return false;
     }
     xmlLoaded = true;
@@ -385,6 +397,9 @@ std::unique_ptr<fmi2CoSimObject> FmiLibrary::createCoSimulationObject(const std:
 
 void FmiLibrary::loadSharedLibrary(fmu_type type)
 {
+    if (!xmlLoaded) {
+        return;
+    }
     if (isSoLoaded(type)) {
         return;
     }

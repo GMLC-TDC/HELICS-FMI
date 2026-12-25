@@ -207,6 +207,7 @@ class FmiLibrary {
     bool getDeleteFMUDirectory() const { return deleteDirectory; }
     /** get the latest error code*/
     int getErrorCode() const { return errorCode; }
+    const std::filesystem::path& getExtractionDirectory() const { return extractDirectory; }
 
     static constexpr int invalidCount{-1};
     void logMessage(std::string_view message) const;

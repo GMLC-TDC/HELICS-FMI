@@ -1,32 +1,30 @@
-FMI 3 support investigation
-==========================
+FMI 3 support
+=============
 
-The current importer uses the FMI 2 C API and FMI 2 XML structure. The reference
-FMU submodule supplies FMI 3 headers and model descriptions, which can serve as
-fixtures for a separate importer. FMI 3 execution is not yet supported.
+HELICS-FMI supports basic FMI 3 co-simulation alongside the existing FMI 2
+execution paths. FMI 1 support is not a project goal. The FMI 3 importer reads
+model metadata, loads the native binary, instantiates the FMU with a log
+callback and resource path, initializes it, and advances it at HELICS time
+grants. FMU-requested termination is propagated to the federate.
 
-The `FMI 3.0.2 specification <https://fmi-standard.org/docs/3.0.2/>`_ describes
-the interface and state machines. The following sequence is a proposed starting
-point for implementation.
+Scalar floating-point, integer, Boolean, enumeration and string inputs and
+outputs can be exchanged through HELICS. Unsigned 64-bit values must fit in a
+signed 64-bit HELICS integer. Array and binary variables are skipped with a
+warning during automatic interface registration; explicitly selecting one is
+an error. FMI 3 FMUs containing clocks are rejected.
 
-1. Detect the version before parsing variables. Introduce version-specific XML
-   readers and retain a shared representation for HELICS-facing metadata.
-   FMI 3 uses typed variable elements, value references, dimensions and
-   structural parameters. Model structure references use value references.
-2. Add an FMI 3 library loader with platform tuple binary paths, the
-   instantiation token and FMI 3 callbacks. Keep FMI 2 entry points intact.
-3. Implement Co-Simulation first. Handle the result of `fmi3DoStep`, including
-   early return, last successful time, termination and optional event mode.
-   Start with scalar numeric and Boolean variables and explicitly reject
-   unsupported types and dimensions.
-4. Implement Model Exchange with its initialization and event iteration,
-   continuous state counts and solver integration. Account for state and
-   nominal changes after events.
-5. Extend value handling to arrays, strings, binary values, clocks and
-   structural reconfiguration as needed. Scheduled Execution requires a
-   separate scheduling design and is outside the first milestone.
+The current implementation does not negotiate event mode or early returns.
+FMUs must handle their internal events and complete each requested step at the
+HELICS grant; a different last successful time or an early return is reported
+as an error. A fixed-step FMU also fails if a HELICS grant requires a different
+step size. FMI 3 model exchange, scheduled execution, externally managed clocks,
+and structural reconfiguration remain future work. System files can mix FMI 2
+and FMI 3 FMUs; per-FMU configuration files and nonzero start times are not yet
+supported for FMI 3.
 
-Verify each milestone with reference FMI 3 FMUs for both metadata and runtime
-behavior, and retain the FMI 2 wrapper and HELICS integration tests. Include
-negative tests for unsupported capabilities and platforms before enabling
-automatic version dispatch.
+When tests are enabled, the reference FMU submodule builds FMI 2 and FMI 3
+fixtures in separate CMake build trees. Tests cover metadata, binary loading,
+instance lifetime, value exchange, internal events, resources, HELICS time
+grants, and runner execution. The `FMI 3.0.2 specification
+<https://fmi-standard.org/docs/3.0.2/>`_ describes the interfaces and state
+machines.

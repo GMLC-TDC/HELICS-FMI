@@ -22,6 +22,17 @@ using ::testing::HasSubstr;
 
 static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
 static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
+static constexpr char fmi3File[] = FMI3_REFERENCE_DIR "Feedthrough.fmu";
+
+TEST(exeTests, fmi3CoSimulation)
+{
+    const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");
+    ASSERT_TRUE(hfmi.isActive());
+    EXPECT_EQ(hfmi.run(
+                  std::string("--autobroker --coretype=inproc --step=0.1s --stoptime=0.3s \"") +
+                  fmi3File + "\""),
+              0);
+}
 TEST(exeTests, version)
 {
     const exeTestRunner hfmi(HELICS_EXE_LOC, "helics-fmi");

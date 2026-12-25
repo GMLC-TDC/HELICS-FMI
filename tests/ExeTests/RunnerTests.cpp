@@ -9,18 +9,70 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
+#include "temporaryFmuDirectory.h"
 
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <string>
 
 // using ::testing::HasSubstr;
 
 static constexpr char bballFile[] = FMI_REFERENCE_DIR "BouncingBall.fmu";
 static constexpr char ftFile[] = FMI_REFERENCE_DIR "Feedthrough.fmu";
+static constexpr char fmi3File[] = FMI3_REFERENCE_DIR "BouncingBall.fmu";
+static constexpr char fmi3Resource[] = FMI3_REFERENCE_DIR "Resource.fmu";
 
 using helicsfmi::FmiRunner;
+
+TEST(runnerTests, fmi3CoSimulation)
+{
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse(
+                  std::string("--autobroker --coretype=inproc --step=0.1s --stoptime=0.35s ") +
+                  "--output_variables=h " + fmi3File),
+              0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+}
+
+TEST(runnerTests, fmi3StepFailureReturnsError)
+{
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse(
+                  std::string("--autobroker --coretype=inproc --step=0.1s --stoptime=0.3s ") +
+                  "--output_variables=y " + fmi3Resource),
+              0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), FmiRunner::FMU_ERROR);
+    EXPECT_EQ(runner.close(), 0);
+}
+
+TEST(runnerTests, mixedFmi2AndFmi3SystemFile)
+{
+    const TemporaryFmuDirectory directory;
+    const auto config = directory.path() / "mixed.json";
+    const auto fmi2 =
+        (std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").generic_string();
+    const auto fmi3 =
+        (std::filesystem::path(FMI3_REFERENCE_DIR) / "BouncingBall.fmu").generic_string();
+    {
+        std::ofstream out(config);
+        out << R"({"autobroker":true,"coretype":"inproc","step":"0.1s","stop":"0.3s",)"
+            << R"("brokerinitstring":"-f2","fmus":[{"name":"fmi2","fmu":")" << fmi2
+            << R"("},{"name":"fmi3","fmu":")" << fmi3 << R"(","parameters":{"g":-9.5}}]})";
+    }
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse('"' + config.generic_string() + '"'), 0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+}
 
 TEST(runnerTests, singleFed)
 {

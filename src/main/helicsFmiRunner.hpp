@@ -28,10 +28,12 @@ class Core;
 }  // namespace helics
 
 class ReaderElement;
+class FmiLibrary;
 
 namespace helicsfmi {
 
 class CoSimFederate;
+class Fmi3CoSimFederate;
 class FmiModelExchangeFederate;
 
 /// @brief  main runner class for helics-fmi
@@ -54,6 +56,7 @@ class FmiRunner {
     std::unique_ptr<helics::BrokerApp> broker;
     std::unique_ptr<helics::CoreApp> core;
     std::vector<std::unique_ptr<CoSimFederate>> cosimFeds;
+    std::vector<std::unique_ptr<Fmi3CoSimFederate>> fmi3CosimFeds;
     std::vector<std::unique_ptr<FmiModelExchangeFederate>> meFeds;
     std::vector<std::string> setParameters;
     std::vector<std::string> flags;
@@ -92,6 +95,7 @@ class FmiRunner {
   private:
     void runnerLog(int loggingLevel, std::string_view message);
     int loadFile(ReaderElement& elem);
+    int loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib);
     int errorTerminate(int errorCode);
     /// @brief  find the full path for a file name
     /// @param file the filename

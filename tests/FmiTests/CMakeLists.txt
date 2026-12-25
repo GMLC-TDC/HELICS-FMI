@@ -15,6 +15,7 @@
 set(fmi_test_sources
     fmiTests.cpp
     wrapperTests.cpp
+    fmi3Tests.cpp
     BouncingBallFMITests.cpp
     ResourceFMITests.cpp
     fmiFailureTests.cpp
@@ -29,6 +30,11 @@ else()
 endif()
 
 add_executable(fmi-tests ${fmi_test_sources})
+add_library(fmi3_incomplete_binary SHARED fmi3IncompleteBinary.cpp)
+add_dependencies(fmi-tests fmi3_incomplete_binary)
+target_compile_definitions(
+    fmi-tests PRIVATE -DFMI3_INCOMPLETE_BINARY=\"$<TARGET_FILE:fmi3_incomplete_binary>\"
+)
 
 set_target_properties(fmi-tests PROPERTIES FOLDER tests)
 
