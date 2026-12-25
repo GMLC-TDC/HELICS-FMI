@@ -82,7 +82,8 @@ CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::st
         (!runtime->binary.hasSymbol("fmi3GetFMUState") ||
          !runtime->binary.hasSymbol("fmi3SetFMUState") ||
          !runtime->binary.hasSymbol("fmi3FreeFMUState"))) {
-        throw std::runtime_error("FMI 3 FMU advertises state support but is missing state functions");
+        throw std::runtime_error(
+            "FMI 3 FMU advertises state support but is missing state functions");
     }
     auto resource = std::filesystem::absolute(directory / "resources");
     std::string resourcePath;
@@ -159,7 +160,8 @@ void CoSimulation::exitInitialization()
     if (state != State::initialization) {
         throw std::runtime_error("FMI 3 instance is not in initialization mode");
     }
-    check(runtime->binary.function<fmi3ExitInitializationModeTYPE>("fmi3ExitInitializationMode")(instance),
+    check(runtime->binary.function<fmi3ExitInitializationModeTYPE>("fmi3ExitInitializationMode")(
+              instance),
           "fmi3ExitInitializationMode");
     state = State::step;
     valuesSetInStep = false;
@@ -187,13 +189,13 @@ StepResult CoSimulation::step(double current, double stepSize)
     const auto noPriorRestore =
         info != nullptr && capability(*info, "canGetAndSetFMUState") ? fmi3False : fmi3True;
     check(runtime->binary.function<fmi3DoStepTYPE>("fmi3DoStep")(instance,
-                                                        current,
-                                                        stepSize,
-                                                        noPriorRestore,
-                                                        &eventNeeded,
-                                                        &terminateRequested,
-                                                        &earlyReturn,
-                                                        &lastSuccessfulTime),
+                                                                 current,
+                                                                 stepSize,
+                                                                 noPriorRestore,
+                                                                 &eventNeeded,
+                                                                 &terminateRequested,
+                                                                 &earlyReturn,
+                                                                 &lastSuccessfulTime),
           "fmi3DoStep");
     if (earlyReturn) {
         state = State::error;
@@ -375,7 +377,8 @@ void CoSimulation::setFromString(const std::string& name, const std::string& val
 void CoSimulation::terminate()
 {
     if (state == State::step) {
-        check(runtime->binary.function<fmi3TerminateTYPE>("fmi3Terminate")(instance), "fmi3Terminate");
+        check(runtime->binary.function<fmi3TerminateTYPE>("fmi3Terminate")(instance),
+              "fmi3Terminate");
         state = State::terminated;
     }
 }
@@ -399,8 +402,8 @@ SavedState CoSimulation::saveState()
     saved.fixedStep = fixedStep;
     saved.state = std::shared_ptr<void>(raw, [owner = runtime](void* ptr) {
         try {
-            if (owner->binary.function<fmi3FreeFMUStateTYPE>("fmi3FreeFMUState")(
-                    owner->instance, &ptr) > fmi3Warning) {
+            if (owner->binary.function<fmi3FreeFMUStateTYPE>(
+                    "fmi3FreeFMUState")(owner->instance, &ptr) > fmi3Warning) {
                 static_cast<void>(std::fputs("Failed to free FMI 3 state\n", stderr));
             }
         }
@@ -414,9 +417,11 @@ SavedState CoSimulation::saveState()
 void CoSimulation::restoreState(const SavedState& saved)
 {
     if (state != State::step || !saved || saved.instance != instance) {
-        throw std::invalid_argument("FMI 3 state belongs to a different instance or is unavailable");
+        throw std::invalid_argument(
+            "FMI 3 state belongs to a different instance or is unavailable");
     }
-    check(runtime->binary.function<fmi3SetFMUStateTYPE>("fmi3SetFMUState")(instance, saved.state.get()),
+    check(runtime->binary.function<fmi3SetFMUStateTYPE>("fmi3SetFMUState")(instance,
+                                                                           saved.state.get()),
           "fmi3SetFMUState");
     currentTime = saved.time;
     valuesSetInStep = saved.valuesSet;

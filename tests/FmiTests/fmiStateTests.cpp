@@ -11,8 +11,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"
 
-#include <boost/dll/shared_library.hpp>
 #include "gtest/gtest.h"
+#include <boost/dll/shared_library.hpp>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -82,8 +82,9 @@ TEST(fmi2State, restoresAndKeepsInstanceAlive)
     std::unique_ptr<fmi2CoSimObject> other;
     {
         FmiLibrary library;
-        ASSERT_TRUE(library.loadFMU((std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").string(),
-                                    directory.path().string()));
+        ASSERT_TRUE(
+            library.loadFMU((std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").string(),
+                            directory.path().string()));
         object = library.createCoSimulationObject("state");
         other = library.createCoSimulationObject("other");
     }

@@ -25,9 +25,9 @@ TEST(fmi2Helics, handlesAnInputBetweenRequestedCommunicationPoints)
 {
     const TemporaryFmuDirectory directory;
     FmiLibrary library;
-    ASSERT_TRUE(library.loadFMU(
-        (std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").string(),
-        directory.path().string()));
+    ASSERT_TRUE(
+        library.loadFMU((std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu").string(),
+                        directory.path().string()));
     auto instance = library.createCoSimulationObject("timed");
     ASSERT_TRUE(instance);
     helics::FederateInfo info(helics::CoreType::INPROC);

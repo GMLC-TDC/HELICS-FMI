@@ -378,8 +378,8 @@ void CoSimFederate::runSimulation(helics::Time stop)
     cs->setMode(FmuMode::STEP);
 
     helics::Time currentTime = helics::timeZero;
-    const bool variableStep =
-        cs->fmuInformation().checkFlag(canHandleVariableCommunicationStepSize, fmu_type::cosimulation);
+    const bool variableStep = cs->fmuInformation().checkFlag(canHandleVariableCommunicationStepSize,
+                                                             fmu_type::cosimulation);
     while (currentTime < stop) {
         const auto target = std::min(currentTime + stepTime, stop);
         const auto granted = fed.requestTime(target);

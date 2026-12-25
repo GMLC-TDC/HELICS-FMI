@@ -11,7 +11,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #else
 #    define EXPORT __attribute__((visibility("default")))
 #endif
-#define STUB(name) extern "C" EXPORT void name() {}
+#define STUB(name)                                                                                 \
+    extern "C" EXPORT void name() {}
 STUB(fmi2SetDebugLogging)
 STUB(fmi2FreeInstance)
 STUB(fmi2SetupExperiment)

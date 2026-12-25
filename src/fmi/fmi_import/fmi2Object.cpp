@@ -26,16 +26,17 @@ fmi2Object::fmi2Object(const std::string& fmuname,
                        std::shared_ptr<const fmiCommonFunctions> comFunc):
     comp(cmp), info(std::move(keyInfo)), commonFunctions(std::move(comFunc)), name(fmuname)
 {
-    componentOwner = std::shared_ptr<void>(comp, [functions = commonFunctions, skip = noFree](void* ptr) {
-        if (!*skip && ptr != nullptr) {
-            try {
-                functions->fmi2FreeInstance(ptr);
+    componentOwner =
+        std::shared_ptr<void>(comp, [functions = commonFunctions, skip = noFree](void* ptr) {
+            if (!*skip && ptr != nullptr) {
+                try {
+                    functions->fmi2FreeInstance(ptr);
+                }
+                catch (...) {
+                    static_cast<void>(std::fputs("Failed to free FMI 2 instance\n", stderr));
+                }
             }
-            catch (...) {
-                static_cast<void>(std::fputs("Failed to free FMI 2 instance\n", stderr));
-            }
-        }
-    });
+        });
 }
 
 fmi2Object::~fmi2Object() = default;
@@ -289,18 +290,19 @@ Fmi2SavedState fmi2Object::saveState()
     Fmi2SavedState result;
     result.component = comp;
     result.mode = currentMode;
-    result.state = std::shared_ptr<void>(raw, [owner = componentOwner, functions = commonFunctions](void* ptr) {
-        // The captured owner keeps the instance alive until the state is freed.
-        static_cast<void>(owner);
-        try {
-            if (functions->fmi2FreeFMUstate(owner.get(), &ptr) > fmi2Status::fmi2Warning) {
+    result.state = std::shared_ptr<void>(
+        raw, [owner = componentOwner, functions = commonFunctions](void* ptr) {
+            // The captured owner keeps the instance alive until the state is freed.
+            static_cast<void>(owner);
+            try {
+                if (functions->fmi2FreeFMUstate(owner.get(), &ptr) > fmi2Status::fmi2Warning) {
+                    static_cast<void>(std::fputs("Unable to free FMI 2 state\n", stderr));
+                }
+            }
+            catch (...) {
                 static_cast<void>(std::fputs("Unable to free FMI 2 state\n", stderr));
             }
-        }
-        catch (...) {
-            static_cast<void>(std::fputs("Unable to free FMI 2 state\n", stderr));
-        }
-    });
+        });
     return result;
 }
 

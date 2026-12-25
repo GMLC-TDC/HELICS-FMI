@@ -39,8 +39,8 @@ bool validModelIdentifier(std::string_view identifier)
     };
     return !identifier.empty() && letter(identifier.front()) &&
         std::all_of(identifier.begin() + 1, identifier.end(), [&](char c) {
-               return letter(c) || (c >= '0' && c <= '9');
-           });
+            return letter(c) || (c >= '0' && c <= '9');
+        });
 }
 
 template<class Function>
@@ -170,8 +170,7 @@ fmiModelExchangeFunctions::fmiModelExchangeFunctions(
 fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> slib,
                                      bool interpolateInputs,
                                      int maxOutputDerivativeOrder,
-                                     bool asynchronous):
-    lib(std::move(slib))
+                                     bool asynchronous): lib(std::move(slib))
 {
     if (interpolateInputs) {
         fmi2SetRealInputDerivatives =
@@ -192,7 +191,8 @@ fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library>
     fmi2GetBooleanStatus = optionalFunction<fmi2GetBooleanStatusTYPE>(lib, "fmi2GetBooleanStatus");
     fmi2GetStringStatus = optionalFunction<fmi2GetStringStatusTYPE>(lib, "fmi2GetStringStatus");
     if (asynchronous && (!fmi2CancelStep || !fmi2GetStatus)) {
-        throw std::runtime_error("FMI 2 asynchronous stepping requires cancellation and status functions");
+        throw std::runtime_error(
+            "FMI 2 asynchronous stepping requires cancellation and status functions");
     }
 }
 
@@ -471,11 +471,11 @@ void FmiLibrary::loadSharedLibrary(fmu_type type)
             close();
             throw std::runtime_error("FMI 2 binary reports an incompatible version");
         }
-        commonFunctions = std::make_shared<fmiCommonFunctions>(
-            lib,
-            checkFlag(canGetAndSetFMUstate, type),
-            checkFlag(canSerializeFMUstate, type),
-            checkFlag(providesDirectionalDerivative, type));
+        commonFunctions =
+            std::make_shared<fmiCommonFunctions>(lib,
+                                                 checkFlag(canGetAndSetFMUstate, type),
+                                                 checkFlag(canSerializeFMUstate, type),
+                                                 checkFlag(providesDirectionalDerivative, type));
         if (callbacks) {
             commonFunctions->callbacks = callbacks;
             commonFunctions->logger = logger;
@@ -486,11 +486,11 @@ void FmiLibrary::loadSharedLibrary(fmu_type type)
             soMeLoaded = true;
             soCoSimLoaded = false;
         } else if (checkFlag(coSimulationCapable) && type == +fmu_type::cosimulation) {
-            CoSimFunctions = std::make_shared<fmiCoSimFunctions>(
-                lib,
-                checkFlag(canInterpolateInputs, type),
-                information->getMaxOutputDerivativeOrder(),
-                checkFlag(canRunAsynchronously, type));
+            CoSimFunctions =
+                std::make_shared<fmiCoSimFunctions>(lib,
+                                                    checkFlag(canInterpolateInputs, type),
+                                                    information->getMaxOutputDerivativeOrder(),
+                                                    checkFlag(canRunAsynchronously, type));
             soCoSimLoaded = true;
             soMeLoaded = false;
         }
@@ -619,13 +619,16 @@ void loggerFunc(fmi2ComponentEnvironment compEnv,
     std::array<char, cStringBufferSize> buffer{};
     va_list arglist;
     va_start(arglist, message);
-    const int written = message == nullptr ? 0 : std::vsnprintf(buffer.data(), buffer.size(), message, arglist);
+    const int written =
+        message == nullptr ? 0 : std::vsnprintf(buffer.data(), buffer.size(), message, arglist);
     va_end(arglist);
     try {
         const std::string text = written < 0 ? "" : buffer.data();
         auto* logger = static_cast<FmiLogger*>(compEnv);
-        const auto logMessage =
-            std::format("{}({}):{}", instanceName == nullptr ? "" : instanceName, std::to_underlying(status), text);
+        const auto logMessage = std::format("{}({}):{}",
+                                            instanceName == nullptr ? "" : instanceName,
+                                            std::to_underlying(status),
+                                            text);
         if (logger != nullptr && logger->check()) {
             logger->logMessage(category == nullptr ? "" : category, logMessage);
         } else {
