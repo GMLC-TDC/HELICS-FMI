@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 #
-# Units documentation build configuration file, created by
+# HELICS-FMI documentation build configuration file, created by
 # sphinx-quickstart on Wed Dec 13 12:07:08 2017.
 #
 # This file is execfile()d with the current directory set to its
@@ -103,7 +103,7 @@ master_doc = "index"
 
 # General information about the project.
 project = "HELICS-fmi"
-copyright = "2019-2023,\nLawrence Livermore National Security, LLC;See the top-level NOTICE for additional details.\nAll rights reserved.\nSPDX-License-Identifier: BSD-3-Clause\n"
+copyright = "2019-2026,\nLawrence Livermore National Security, LLC;See the top-level NOTICE for additional details.\nAll rights reserved.\nSPDX-License-Identifier: BSD-3-Clause\n"
 author = "Philip Top, Ryan Mast"
 
 # The version info for the project you're documenting, acts as replacement for
@@ -111,7 +111,7 @@ author = "Philip Top, Ryan Mast"
 # built documents.
 #
 # The short X.Y version.
-version = "0.8.0"
+version = "0.9.0"
 # The full version, including alpha/beta/rc tags.
 release = ""
 

@@ -35,7 +35,7 @@ A pull request including a bug fix or feature will always be welcome.
 
 ### Submitting a pull request
 
-Typically you would want to submit a pull request against the develop branch. That branch gets merged into master periodically but the develop branch is the active development branch where all the code is tested and merged before making a release. There is a [Pull request template](.github/PULL_REQUEST_TEMPLATE.md) that will guide you through the needed information. The pull requests are run through several automated checks in Travis and AppVeyor and for the most part must pass these tests before merging. The Codacy check is evaluated but not required as the checks are sometimes a bit aggressive.
+Submit a pull request against the repository's current default branch unless the maintainers direct you otherwise. The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) describes the information to include. Run relevant tests locally and review the automated checks reported on the pull request. Build and test instructions are in the [installation guide](docs/installation/index.rst) and [testing guide](docs/introduction/testing.rst).
 
 ## Styleguides
 
