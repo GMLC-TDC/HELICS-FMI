@@ -26,6 +26,44 @@ static constexpr char fmi3Resource[] = FMI3_REFERENCE_DIR "Resource.fmu";
 
 using helicsfmi::FmiRunner;
 
+TEST(runnerTests, modelExchangeFmi2AndFmi3)
+{
+    for (const auto* file : {bballFile, fmi3File}) {
+        SCOPED_TRACE(file);
+        FmiRunner runner;
+        ASSERT_EQ(runner.parse(std::string("--autobroker --coretype=inproc --modelexchange ") +
+                               "--step=0.1s --stoptime=0.6s --output_variables=h,v " + file),
+                  0);
+        ASSERT_EQ(runner.load(), 0);
+        ASSERT_EQ(runner.initialize(), 0);
+        EXPECT_EQ(runner.run(), 0);
+        EXPECT_EQ(runner.close(), 0);
+    }
+}
+
+TEST(runnerTests, modelExchangeSystemFile)
+{
+    const TemporaryFmuDirectory directory;
+    const auto config = directory.path() / "exchange.json";
+    const auto fmi2 =
+        (std::filesystem::path(FMI_REFERENCE_DIR) / "BouncingBall.fmu").generic_string();
+    const auto fmi3 =
+        (std::filesystem::path(FMI3_REFERENCE_DIR) / "BouncingBall.fmu").generic_string();
+    {
+        std::ofstream out(config);
+        out << R"({"autobroker":true,"coretype":"inproc","step":"0.1s","stop":"1.2s",)"
+            << R"("brokerinitstring":"-f2","fmus":[{"name":"fmi2","fmu":")" << fmi2
+            << R"(","parameters":{"g":-9.5}},{"name":"fmi3","fmu":")" << fmi3
+            << R"(","parameters":{"field":"g","value":-9.5}}]})";
+    }
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse("--modelexchange \"" + config.generic_string() + "\""), 0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+}
+
 TEST(runnerTests, fmi3CoSimulation)
 {
     FmiRunner runner;

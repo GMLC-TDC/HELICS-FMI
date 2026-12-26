@@ -3,8 +3,8 @@
 ## Project context
 
 HELICS-FMI runs Functional Mock-up Units (FMUs) as HELICS federates. The current
-importer and reference tests support FMI 2 and basic FMI 3 co-simulation
-(see `docs/details/fmi3_support.rst` for limitations). HELICS coordinates time and data exchange
+importer and reference tests support FMI 2 and FMI 3 co-simulation and model
+exchange (see `docs/details/fmi3_support.rst` for limitations). HELICS coordinates time and data exchange
 between federates, while each simulator retains control of its own model.
 Preserve federate autonomy and prefer local, opt-in behavior.
 FMI 2 support must be preserved while adding FMI 3. FMI 1 support is not a goal.

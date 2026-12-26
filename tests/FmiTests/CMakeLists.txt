@@ -17,6 +17,7 @@ set(fmi_test_sources
     wrapperTests.cpp
     fmi3Tests.cpp
     fmiStateTests.cpp
+    modelExchangeTests.cpp
     BouncingBallFMITests.cpp
     ResourceFMITests.cpp
     fmiFailureTests.cpp

@@ -8,6 +8,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helicsFmiRunner.hpp"
 
 #include "fmi/fmi_import/fmi3CoSimulation.h"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
+#include "fmi/fmi_import/fmi3ModelExchange.h"
 #include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiInfo.h"
@@ -51,6 +53,29 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <vector>
 
 namespace helicsfmi {
+
+namespace {
+    template<class Federate>
+    void applyFmuParameters(ReaderElement& elem, Federate& fed)
+    {
+        for (auto parameters = elem.firstChild("parameters"); parameters && parameters->isValid();
+             parameters->moveToNextSibling("parameters")) {
+            if (parameters->hasAttribute("field") && parameters->hasAttribute("value")) {
+                fed.set(parameters->getAttributeText("field"),
+                        parameters->getAttributeText("value"));
+                continue;
+            }
+            for (auto attr = parameters->getFirstAttribute(); attr.isValid();
+                 attr = parameters->getNextAttribute()) {
+                fed.set(attr.getName(), attr.getText());
+            }
+            for (auto child = parameters->firstChild(); child && child->isValid();
+                 child->moveToNextSibling()) {
+                fed.set(child->getName(), child->getText());
+            }
+        }
+    }
+}  // namespace
 
 #define LOG_ERROR(message) runnerLog(HELICS_LOG_LEVEL_ERROR, message)
 #define LOG_WARNING(message) runnerLog(HELICS_LOG_LEVEL_WARNING, message)
@@ -265,14 +290,22 @@ int FmiRunner::load()
                 fmi.getLogger()->setLoggerCallback({});
             }
             if (isFmi3) {
-                if (!cosimFmu) {
-                    LOG_ERROR("FMI 3 model exchange is not supported");
-                    return errorTerminate(INCORRECT_FMU);
+                fmi3::ModelDescription description;
+                if (!description.load(fmi.getExtractionDirectory() / "modelDescription.xml")) {
+                    throw std::runtime_error(description.error());
                 }
-                auto obj =
-                    std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
-                fmi3CosimFeds.push_back(
-                    std::make_unique<Fmi3CoSimFederate>("", std::move(obj), fedInfo));
+                if (cosimFmu &&
+                    (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
+                    auto obj =
+                        std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
+                    fmi3CosimFeds.push_back(
+                        std::make_unique<Fmi3CoSimFederate>("", std::move(obj), fedInfo));
+                } else {
+                    auto obj =
+                        std::make_unique<fmi3::ModelExchange>(fmi.getExtractionDirectory(), "obj1");
+                    meFeds.push_back(
+                        std::make_unique<FmiModelExchangeFederate>("", std::move(obj), fedInfo));
+                }
             } else if (!loaded) {
                 if (!diagnostic->empty()) {
                     LOG_ERROR(*diagnostic);
@@ -409,20 +442,24 @@ int FmiRunner::run(helics::Time stop)
     }
     // load each of the fmu's into its own thread
     std::vector<std::thread> threads(cosimFeds.size() + meFeds.size() + fmi3CosimFeds.size());
-    std::atomic<bool> fmi3Failed{false};
+    std::atomic<bool> fmuFailed{false};
     for (size_t ii = 0; ii < cosimFeds.size(); ++ii) {
         auto* tfed = cosimFeds[ii].get();
         threads[ii] = std::thread([tfed, stop]() { tfed->run(stop); });
     }
     for (size_t jj = 0; jj < meFeds.size(); ++jj) {
         auto* tfed = meFeds[jj].get();
-        threads[jj + cosimFeds.size()] = std::thread([tfed, stop]() { tfed->run(stop); });
+        threads[jj + cosimFeds.size()] = std::thread([tfed, stop, &fmuFailed]() {
+            if (!tfed->run(stop)) {
+                fmuFailed = true;
+            }
+        });
     }
     for (size_t kk = 0; kk < fmi3CosimFeds.size(); ++kk) {
         auto* tfed = fmi3CosimFeds[kk].get();
-        threads[kk + cosimFeds.size() + meFeds.size()] = std::thread([tfed, stop, &fmi3Failed]() {
+        threads[kk + cosimFeds.size() + meFeds.size()] = std::thread([tfed, stop, &fmuFailed]() {
             if (!tfed->run(stop)) {
-                fmi3Failed = true;
+                fmuFailed = true;
             }
         });
     }
@@ -432,7 +469,7 @@ int FmiRunner::run(helics::Time stop)
     if (core) {
         core->forceTerminate();
     }
-    if (fmi3Failed) {
+    if (fmuFailed) {
         return errorTerminate(FMU_ERROR);
     }
     currentState = State::RUNNING;
@@ -490,18 +527,31 @@ int FmiRunner::initialize()
         }
     }
     for (auto& meFed : meFeds) {
-        meFed->configure(stepTime);
-        for (const auto& param : setParameters) {
-            auto eloc = param.find_first_of('=');
-            int index = 0;
-            try {
+        try {
+            if (!input_variables.empty()) {
+                meFed->setInputs(input_variables);
+            }
+            if (!output_variables.empty()) {
+                meFed->setOutputs(output_variables);
+            }
+            meFed->configure(stepTime);
+            for (std::size_t index = 0; index < setParameters.size(); ++index) {
+                const auto& param = setParameters[index];
+                const auto eloc = param.find_first_of('=');
+                if (eloc == std::string::npos) {
+                    throw std::invalid_argument(
+                        "Model exchange parameter must have the form name=value");
+                }
                 meFed->set(param.substr(0, eloc), param.substr(eloc + 1));
                 paramUsed[index] = 1;
             }
-            catch (const fmiDiscardException&) {
-                return DISCARDED_PARAMETER_ERROR;
-            }
-            ++index;
+        }
+        catch (const fmiDiscardException&) {
+            return DISCARDED_PARAMETER_ERROR;
+        }
+        catch (const std::exception& error) {
+            LOG_ERROR(std::format("Model exchange configuration failed: {}", error.what()));
+            return errorTerminate(FMU_ERROR);
         }
     }
 
@@ -656,39 +706,48 @@ void FmiRunner::runnerLog(int loggingLevel, std::string_view message)
 
 int FmiRunner::loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib)
 {
-    if (!cosimFmu || elem.hasAttribute("config") ||
-        (elem.hasAttribute("starttime") &&
-         loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) !=
-             helics::timeZero)) {
-        LOG_ERROR(
-            "FMI 3 model exchange, per-FMU interface configuration, and nonzero start time are not supported");
+    if (elem.hasAttribute("config")) {
+        LOG_ERROR("FMI 3 per-FMU interface configuration is not supported");
         return errorTerminate(INCORRECT_FMU);
     }
     auto name = elem.getAttributeText("name");
     if (name.empty()) {
-        name = "fmu3_" + std::to_string(fmi3CosimFeds.size() + 1);
+        name = "fmu3_" + std::to_string(fmi3CosimFeds.size() + meFeds.size() + 1);
     }
-    auto instance = std::make_unique<fmi3::CoSimulation>(fmilib.getExtractionDirectory(), name);
-    auto fed = std::make_unique<Fmi3CoSimFederate>(name, std::move(instance), fedInfo);
-    elem.moveToFirstChild("parameters");
-    while (elem.isValid()) {
-        auto attr = elem.getFirstAttribute();
-        if (attr.getName() == "field") {
-            fed->set(attr.getText(), elem.getAttributeText("value"));
-        } else {
-            while (attr.isValid()) {
-                fed->set(attr.getName(), attr.getText());
-                attr = elem.getNextAttribute();
-            }
-        }
-        elem.moveToNextSibling("parameters");
+    fmi3::ModelDescription description;
+    if (!description.load(fmilib.getExtractionDirectory() / "modelDescription.xml")) {
+        throw std::runtime_error(description.error());
     }
-    elem.moveToParent();
     const auto localStep = elem.hasAttribute("steptime") ?
         loadTimeFromString(elem.getAttributeText("steptime"), time_units::s) :
         stepTime;
-    fed->configure(localStep, input_variables, output_variables);
-    fmi3CosimFeds.push_back(std::move(fed));
+    const auto start = elem.hasAttribute("starttime") ?
+        loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
+        helics::timeZero;
+    if (cosimFmu && (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
+        if (start != helics::timeZero) {
+            LOG_ERROR("FMI 3 co-simulation with nonzero start time is not supported");
+            return errorTerminate(INCORRECT_FMU);
+        }
+        auto instance = std::make_unique<fmi3::CoSimulation>(fmilib.getExtractionDirectory(), name);
+        auto fed = std::make_unique<Fmi3CoSimFederate>(name, std::move(instance), fedInfo);
+        applyFmuParameters(elem, *fed);
+        fed->configure(localStep, input_variables, output_variables);
+        fmi3CosimFeds.push_back(std::move(fed));
+    } else {
+        auto instance =
+            std::make_unique<fmi3::ModelExchange>(fmilib.getExtractionDirectory(), name);
+        auto fed = std::make_unique<FmiModelExchangeFederate>(name, std::move(instance), fedInfo);
+        applyFmuParameters(elem, *fed);
+        if (!input_variables.empty()) {
+            fed->setInputs(input_variables);
+        }
+        if (!output_variables.empty()) {
+            fed->setOutputs(output_variables);
+        }
+        fed->configure(localStep, start);
+        meFeds.push_back(std::move(fed));
+    }
     return EXIT_SUCCESS;
 }
 
@@ -747,7 +806,7 @@ int FmiRunner::loadFile(ReaderElement& elem)
         } else if (!loaded) {
             LOG_ERROR(std::format("Unable to load FMU {}: {}", str, *diagnostic));
             return errorTerminate(INVALID_FMU);
-        } else if (fmilib->checkFlag(fmuCapabilityFlags::coSimulationCapable)) {
+        } else if (cosimFmu && fmilib->checkFlag(fmuCapabilityFlags::coSimulationCapable)) {
             std::shared_ptr<fmi2CoSimObject> obj =
                 fmilib->createCoSimulationObject(elem.getAttributeText("name"));
             if (!obj) {
@@ -817,24 +876,20 @@ int FmiRunner::loadFile(ReaderElement& elem)
             }
             auto name = obj->getName();
             auto fed = std::make_unique<FmiModelExchangeFederate>(name, std::move(obj), fedInfo);
-            elem.moveToFirstChild("parameters");
-            while (elem.isValid()) {
-                auto str1 = elem.getFirstAttribute().getText();
-                auto str2 = elem.getNextAttribute().getText();
-                elem.moveToNextSibling("parameters");
-                fed->set(str1, str2);
+            applyFmuParameters(elem, *fed);
+            const auto localStep = elem.hasAttribute("steptime") ?
+                loadTimeFromString(elem.getAttributeText("steptime"), time_units::s) :
+                stepTime;
+            const auto start = elem.hasAttribute("starttime") ?
+                loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
+                helics::timeZero;
+            if (!input_variables.empty()) {
+                fed->setInputs(input_variables);
             }
-            elem.moveToParent();
-            elem.moveToFirstChild("parameters");
-            elem.moveToFirstChild();
-            while (elem.isValid()) {
-                auto str1 = elem.getName();
-                auto str2 = elem.getText();
-                elem.moveToNextSibling();
-                fed->set(str1, str2);
+            if (!output_variables.empty()) {
+                fed->setOutputs(output_variables);
             }
-            elem.moveToParent();
-            fed->configure(1.0);
+            fed->configure(localStep, start);
             meFeds.push_back(std::move(fed));
         }
         fmis.push_back(std::move(fmilib));

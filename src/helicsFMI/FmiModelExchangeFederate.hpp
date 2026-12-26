@@ -8,6 +8,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "FmiHelics.hpp"
 #include "FmiHelicsLogging.hpp"
+#include "fmi/fmi_import/fmi3ModelExchange.h"
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
 #include "helics/application_api/Inputs.hpp"
@@ -15,13 +16,16 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/ValueFederate.hpp"
 #include "solvers/SolvableObject.hpp"
 
+#include <format>
 #include <memory>
+#include <span>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace griddyn {
-class SolverInterface;
 class SolverMode;
 }  // namespace griddyn
 
@@ -34,6 +38,9 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
                              const helics::FederateInfo& fedInfo);
     FmiModelExchangeFederate(const std::string& name,
                              std::shared_ptr<fmi2ModelExchangeObject> obj,
+                             const helics::FederateInfo& fedInfo);
+    FmiModelExchangeFederate(const std::string& name,
+                             std::unique_ptr<fmi3::ModelExchange> obj,
                              const helics::FederateInfo& fedInfo);
     FmiModelExchangeFederate(const std::string& name,
                              helics::CoreApp& core,
@@ -59,8 +66,8 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
     void addOutput(const std::string& output_name);
     /** add a connection*/
     void addConnection(const std::string& conn);
-    /** run the cosimulation*/
-    void run(helics::Time stop);
+    /** Run model exchange to the requested stop time. */
+    bool run(helics::Time stop);
 
     /** get the underlying HELICS federate*/
     helics::ValueFederate* operator->() { return &fed; }
@@ -71,7 +78,13 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
     template<typename... Args>
     void set(Args&&... args)
     {
-        me->set(std::forward<Args>(args)...);
+        if (me) {
+            me->set(std::forward<Args>(args)...);
+        } else if constexpr (requires { setFmi3(std::forward<Args>(args)...); }) {
+            setFmi3(std::forward<Args>(args)...);
+        } else {
+            throw std::invalid_argument("FMI 3 model exchange parameters require a variable name");
+        }
     }
 
     /** set flags on the object or federate*/
@@ -119,10 +132,30 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
                                   const griddyn::SolverMode& sMode) noexcept override;
 
   private:
+    void loadModel(const std::string& fmu, const std::string& name);
     void loadFMUInformation();
+    void setFmi3(const std::string& name, const std::string& value);
+    template<typename T>
+        requires std::is_arithmetic_v<std::remove_cvref_t<T>>
+    void setFmi3(const std::string& name, T&& value)
+    {
+        setFmi3(name, std::format("{}", value));
+    }
+    void publishOutputs();
+    void readInputs();
+    bool inputsUpdated() const;
+    bool runSimulation(helics::Time stop);
+    void terminateModel();
+    void setPoint(double time, std::span<const double> states);
+    void getStates(std::span<double> states);
+    void getDerivatives(std::span<double> values);
+    void getEventIndicators(std::span<double> values);
 
     helics::ValueFederate fed;  //!< the federate
     std::shared_ptr<fmi2ModelExchangeObject> me;  //!< the model exchange object
+    std::unique_ptr<fmi3::ModelExchange> me3;
+    std::vector<const fmi3::Variable*> inputs3;
+    std::vector<const fmi3::Variable*> outputs3;
 
     std::vector<std::string> input_list;
     std::vector<std::string> output_list;
@@ -132,8 +165,7 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
         helics::timeZero};  //!< the starting time for the FMU with a bias shift from 0
     std::vector<helics::Publication> pubs;  //!< known publications
     std::vector<helics::Input> inputs;  //!< known subscriptions
-    double stepSize{0.01};  //!< the default step size of the simulation
-    std::unique_ptr<griddyn::SolverInterface> solver;
+    bool configured{false};
     int logLevel{HELICS_LOG_LEVEL_SUMMARY};
 };
 

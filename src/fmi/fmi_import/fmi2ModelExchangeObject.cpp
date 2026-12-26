@@ -28,9 +28,6 @@ fmi2ModelExchangeObject::fmi2ModelExchangeObject(
 {
     numIndicators = info->getCounts(fmiVariableType::event);
     numStates = info->getCounts(fmiVariableType::state);
-    if (numStates == 0) {
-        hasTime = false;
-    }
 }
 
 void fmi2ModelExchangeObject::setMode(FmuMode mode)
@@ -46,16 +43,10 @@ void fmi2ModelExchangeObject::setMode(FmuMode mode)
         if (currentMode != FmuMode::EVENT) {
             throw fmiErrorException();
         }
-        fmi2EventInfo eventInfo{};
-        do {
-            newDiscreteStates(&eventInfo);
-            if (eventInfo.terminateSimulation != 0) {
-                throw fmiErrorException();
-            }
-        } while (eventInfo.newDiscreteStatesNeeded != 0);
-        auto ret = ModelExchangeFunctions->fmi2EnterContinuousTimeMode(comp);
-        handleNonOKReturnValues(ret);
-        currentMode = mode;
+        const auto eventInfo = finishEventIteration();
+        if (eventInfo.terminateSimulation != 0) {
+            throw fmiErrorException();
+        }
         return;
     }
     if (currentMode == FmuMode::CONTINUOUS_TIME && mode == FmuMode::EVENT) {
@@ -65,6 +56,41 @@ void fmi2ModelExchangeObject::setMode(FmuMode mode)
         return;
     }
     fmi2Object::setMode(mode);
+}
+
+fmi2EventInfo fmi2ModelExchangeObject::finishEventIteration()
+{
+    if (currentMode != FmuMode::EVENT) {
+        throw fmiErrorException();
+    }
+    fmi2EventInfo result{};
+    for (int iteration = 0; iteration < 1000; ++iteration) {
+        fmi2EventInfo update{};
+        newDiscreteStates(&update);
+        result.nominalsOfContinuousStatesChanged =
+            (result.nominalsOfContinuousStatesChanged != fmi2False ||
+             update.nominalsOfContinuousStatesChanged != fmi2False) ?
+            fmi2True :
+            fmi2False;
+        result.valuesOfContinuousStatesChanged =
+            (result.valuesOfContinuousStatesChanged != fmi2False ||
+             update.valuesOfContinuousStatesChanged != fmi2False) ?
+            fmi2True :
+            fmi2False;
+        result.newDiscreteStatesNeeded = update.newDiscreteStatesNeeded;
+        result.terminateSimulation = update.terminateSimulation;
+        result.nextEventTimeDefined = update.nextEventTimeDefined;
+        result.nextEventTime = update.nextEventTime;
+        if (result.terminateSimulation != 0) {
+            return result;
+        }
+        if (result.newDiscreteStatesNeeded == 0) {
+            handleNonOKReturnValues(ModelExchangeFunctions->fmi2EnterContinuousTimeMode(comp));
+            currentMode = FmuMode::CONTINUOUS_TIME;
+            return result;
+        }
+    }
+    throw fmiErrorException();
 }
 
 void fmi2ModelExchangeObject::newDiscreteStates(fmi2EventInfo* fmi2eventInfo)
@@ -88,11 +114,9 @@ void fmi2ModelExchangeObject::completedIntegratorStep(fmi2Boolean noSetFMUStateP
 }
 void fmi2ModelExchangeObject::setTime(fmi2Real time)
 {
-    if (hasTime) {
-        auto ret = ModelExchangeFunctions->fmi2SetTime(comp, time);
-        if (ret != fmi2Status::fmi2OK) {
-            handleNonOKReturnValues(ret);
-        }
+    auto ret = ModelExchangeFunctions->fmi2SetTime(comp, time);
+    if (ret != fmi2Status::fmi2OK) {
+        handleNonOKReturnValues(ret);
     }
 }
 void fmi2ModelExchangeObject::setStates(const fmi2Real states[])

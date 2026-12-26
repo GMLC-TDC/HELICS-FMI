@@ -1,7 +1,7 @@
 Running HELICS-FMI
 ==================
 
-The ``helics-fmi`` executable loads an FMI 2 FMU or an FMI 3 co-simulation FMU
+The ``helics-fmi`` executable loads an FMI 2 or FMI 3 FMU
 and runs it as a HELICS
 federate. For example::
 

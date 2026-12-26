@@ -13,6 +13,7 @@ set(solver_headers
     sundialsInterface.h
     SundialsMatrixData.h
     basicOdeSolver.h
+    ModelExchangeIntegrator.h
     SolverMode.hpp
     cvodeInterface.h
     arkodeInterface.h
@@ -29,6 +30,7 @@ set(solver_sources
     sundialsMatrixDataSparseColumn.cpp
     sundialsInterface.cpp
     basicOdeSolver.cpp
+    ModelExchangeIntegrator.cpp
     cvodeInterface.cpp
     arkodeInterface.cpp
 )

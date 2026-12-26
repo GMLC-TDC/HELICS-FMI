@@ -306,6 +306,8 @@ class fmi2ModelExchangeObject: public fmi2Object {
                             std::shared_ptr<const fmiCommonFunctions> comFunc,
                             std::shared_ptr<const fmiModelExchangeFunctions> MEFunc);
     void newDiscreteStates(fmi2EventInfo* fmi2eventInfo);
+    /** Iterate event equations and enter continuous-time mode if the FMU continues. */
+    fmi2EventInfo finishEventIteration();
     /** call for a completed integrator step
     @param[in] noSetFMUStatePriorToCurrentPoint flag indicating that the state will not be updated
     at a prior time point
@@ -351,7 +353,6 @@ class fmi2ModelExchangeObject: public fmi2Object {
   private:
     size_t numStates = 0;  //!< the number of states in the FMU
     size_t numIndicators = 0;  //!< the number of event Indicators in the FMU
-    bool hasTime = true;  //!< flag indicating that there is a time variable in the system
     std::shared_ptr<const fmiModelExchangeFunctions>
         ModelExchangeFunctions;  //!< pointer the library model exchange functions
 };
