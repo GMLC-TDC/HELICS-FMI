@@ -21,5 +21,11 @@ not exposed through these interfaces. Clocks and structural parameters are
 unsupported for model exchange.
 
 Reference FMU tests cover state events in BouncingBall and time events without
-continuous states in Stair for both FMI versions. See
-``tests/HelicsFmiTests/ModelExchangeHelicsTests.cpp``.
+continuous states in Stair for both FMI versions. Dahlquist is checked against
+its analytical solution and Van der Pol against an independent RK4 solution.
+Controlled tests also cover FMI 3 lifecycle failures, event iteration, completed
+steps and termination. Runner tests exercise mixed ME and co-simulation
+systems and nonzero model start times. See
+``tests/HelicsFmiTests/ModelExchangeHelicsTests.cpp``,
+``tests/HelicsFmiTests/ModelExchangeNumericalTests.cpp`` and
+``tests/FmiTests/modelExchangeTests.cpp``.

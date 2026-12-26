@@ -10,11 +10,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/queryFunctions.hpp"
 #include "helicsFmiRunner.hpp"
 #include "temporaryFmuDirectory.h"
+#include "utilities/zipUtilities.h"
 
 #include "gtest/gtest.h"
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 // using ::testing::HasSubstr;
@@ -25,6 +27,85 @@ static constexpr char fmi3File[] = FMI3_REFERENCE_DIR "BouncingBall.fmu";
 static constexpr char fmi3Resource[] = FMI3_REFERENCE_DIR "Resource.fmu";
 
 using helicsfmi::FmiRunner;
+
+namespace {
+void removeInterface(const std::filesystem::path& model, const std::string& interfaceName)
+{
+    const auto xml = model / "modelDescription.xml";
+    std::ifstream inputFile(xml);
+    ASSERT_TRUE(inputFile);
+    std::string description{std::istreambuf_iterator<char>(inputFile),
+                            std::istreambuf_iterator<char>()};
+    inputFile.close();
+    const auto begin = description.find("<" + interfaceName);
+    ASSERT_NE(begin, std::string::npos);
+    auto end = description.find('>', begin);
+    ASSERT_NE(end, std::string::npos);
+    if (description[end - 1] != '/') {
+        const auto closing = "</" + interfaceName + ">";
+        end = description.find(closing, end);
+        ASSERT_NE(end, std::string::npos);
+        end += closing.size() - 1;
+    }
+    description.erase(begin, end - begin + 1);
+    {
+        std::ofstream out(xml);
+        ASSERT_TRUE(out);
+        out << description;
+    }
+}
+
+void checkSingleInterface(bool fmi3, bool modelExchange, bool systemFile)
+{
+    const TemporaryFmuDirectory directory;
+    const auto model = directory.path() / "model.fmu";
+    const auto archive = std::filesystem::path(fmi3 ? fmi3File : bballFile);
+    ASSERT_EQ(utilities::unzip(archive.string(), model.string()), 0);
+    ASSERT_NO_FATAL_FAILURE(
+        removeInterface(model, modelExchange ? "CoSimulation" : "ModelExchange"));
+
+    std::string arguments;
+    if (systemFile) {
+        const auto config = directory.path() / "system.json";
+        std::ofstream out(config);
+        ASSERT_TRUE(out);
+        out << R"({"autobroker":true,"coretype":"inproc","step":"0.1s","stop":"0.3s",)"
+            << R"("fmus":[{"name":"model","fmu":")" << model.generic_string() << R"("}]})";
+        out.close();
+        arguments = '"' + config.generic_string() + '"';
+    } else {
+        arguments = "--autobroker --coretype=inproc --step=0.1s --stoptime=0.3s "
+                    "--output_variables=h \"" +
+            model.generic_string() + '"';
+    }
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse(arguments), 0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+
+    if (!modelExchange) {
+        FmiRunner exchangeRunner;
+        ASSERT_EQ(exchangeRunner.parse("--modelexchange " + arguments), 0);
+        EXPECT_NE(exchangeRunner.load(), 0);
+        EXPECT_EQ(exchangeRunner.close(), 0);
+    }
+}
+}  // namespace
+
+TEST(runnerTests, selectsAvailableInterfaceForFmi2AndFmi3)
+{
+    for (const bool fmi3 : {false, true}) {
+        for (const bool modelExchange : {false, true}) {
+            for (const bool systemFile : {false, true}) {
+                SCOPED_TRACE(
+                    std::format("FMI3={}, ME={}, system={}", fmi3, modelExchange, systemFile));
+                checkSingleInterface(fmi3, modelExchange, systemFile);
+            }
+        }
+    }
+}
 
 TEST(runnerTests, modelExchangeFmi2AndFmi3)
 {
@@ -58,6 +139,38 @@ TEST(runnerTests, modelExchangeSystemFile)
     }
     FmiRunner runner;
     ASSERT_EQ(runner.parse("--modelexchange \"" + config.generic_string() + "\""), 0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+}
+
+TEST(runnerTests, mixedModelExchangeAndCoSimulationWithStartTimes)
+{
+    const TemporaryFmuDirectory directory;
+    const auto fmi2Model = directory.path() / "fmi2-me.fmu";
+    const auto fmi3Model = directory.path() / "fmi3-me.fmu";
+    ASSERT_EQ(utilities::unzip(bballFile, fmi2Model.string()), 0);
+    ASSERT_EQ(utilities::unzip(fmi3File, fmi3Model.string()), 0);
+    ASSERT_NO_FATAL_FAILURE(removeInterface(fmi2Model, "CoSimulation"));
+    ASSERT_NO_FATAL_FAILURE(removeInterface(fmi3Model, "CoSimulation"));
+    const auto config = directory.path() / "mixed-exchange.json";
+    std::ofstream out(config);
+    ASSERT_TRUE(out);
+    out << R"({"autobroker":true,"coretype":"inproc","step":"0.1s","stop":"0.6s",)"
+        << R"("brokerinitstring":"-f4","fmus":[)"
+        << R"({"name":"me2","fmu":")" << fmi2Model.generic_string()
+        << R"(","starttime":"10s","steptime":"0.05s"},)"
+        << R"({"name":"me3","fmu":")" << fmi3Model.generic_string()
+        << R"(","starttime":"20s","steptime":"0.05s"},)"
+        << R"({"name":"cs2","fmu":")"
+        << (std::filesystem::path(FMI_REFERENCE_DIR) / "BouncingBall.fmu").generic_string()
+        << R"("},{"name":"cs3","fmu":")"
+        << (std::filesystem::path(FMI3_REFERENCE_DIR) / "BouncingBall.fmu").generic_string()
+        << R"("}]})";
+    out.close();
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse('"' + config.generic_string() + '"'), 0);
     ASSERT_EQ(runner.load(), 0);
     ASSERT_EQ(runner.initialize(), 0);
     EXPECT_EQ(runner.run(), 0);
