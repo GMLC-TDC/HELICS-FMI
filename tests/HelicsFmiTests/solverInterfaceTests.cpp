@@ -62,8 +62,9 @@ TEST(ModelExchangeIntegratorTests, NotifiesFmUsThatRequireCompletedSteps)
     callbacks.derivatives = [](std::span<double> derivative) { derivative.front() = 1.0; };
     callbacks.completedStep = [&]() {
         ++steps;
-        return griddyn::ExchangeEvent{
-            .enterEvent = steps == 1, .terminate = false, .nextTime = std::nullopt};
+        return griddyn::ExchangeEvent{.enterEvent = steps == 1,
+                                      .terminate = false,
+                                      .nextTime = std::nullopt};
     };
     callbacks.handleEvent = [&](const auto&) {
         ++events;

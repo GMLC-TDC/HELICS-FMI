@@ -60,7 +60,8 @@ namespace {
         for (auto parameters = elem.firstChild("parameters"); parameters && parameters->isValid();
              parameters->moveToNextSibling("parameters")) {
             if (parameters->hasAttribute("field") && parameters->hasAttribute("value")) {
-                fed.set(parameters->getAttributeText("field"), parameters->getAttributeText("value"));
+                fed.set(parameters->getAttributeText("field"),
+                        parameters->getAttributeText("value"));
                 continue;
             }
             for (auto attr = parameters->getFirstAttribute(); attr.isValid();
@@ -293,11 +294,13 @@ int FmiRunner::load()
                     throw std::runtime_error(description.error());
                 }
                 if (cosimFmu && description.interfaceInfo(fmi3::InterfaceType::coSimulation)) {
-                    auto obj = std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
+                    auto obj =
+                        std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
                     fmi3CosimFeds.push_back(
                         std::make_unique<Fmi3CoSimFederate>("", std::move(obj), fedInfo));
                 } else {
-                    auto obj = std::make_unique<fmi3::ModelExchange>(fmi.getExtractionDirectory(), "obj1");
+                    auto obj =
+                        std::make_unique<fmi3::ModelExchange>(fmi.getExtractionDirectory(), "obj1");
                     meFeds.push_back(
                         std::make_unique<FmiModelExchangeFederate>("", std::move(obj), fedInfo));
                 }
@@ -534,7 +537,8 @@ int FmiRunner::initialize()
                 const auto& param = setParameters[index];
                 const auto eloc = param.find_first_of('=');
                 if (eloc == std::string::npos) {
-                    throw std::invalid_argument("Model exchange parameter must have the form name=value");
+                    throw std::invalid_argument(
+                        "Model exchange parameter must have the form name=value");
                 }
                 meFed->set(param.substr(0, eloc), param.substr(eloc + 1));
                 paramUsed[index] = 1;
@@ -716,7 +720,8 @@ int FmiRunner::loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib)
         loadTimeFromString(elem.getAttributeText("steptime"), time_units::s) :
         stepTime;
     const auto start = elem.hasAttribute("starttime") ?
-        loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) : helics::timeZero;
+        loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
+        helics::timeZero;
     if (cosimFmu && description.interfaceInfo(fmi3::InterfaceType::coSimulation)) {
         if (start != helics::timeZero) {
             LOG_ERROR("FMI 3 co-simulation with nonzero start time is not supported");
@@ -728,7 +733,8 @@ int FmiRunner::loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib)
         fed->configure(localStep, input_variables, output_variables);
         fmi3CosimFeds.push_back(std::move(fed));
     } else {
-        auto instance = std::make_unique<fmi3::ModelExchange>(fmilib.getExtractionDirectory(), name);
+        auto instance =
+            std::make_unique<fmi3::ModelExchange>(fmilib.getExtractionDirectory(), name);
         auto fed = std::make_unique<FmiModelExchangeFederate>(name, std::move(instance), fedInfo);
         applyFmuParameters(elem, *fed);
         if (!input_variables.empty()) {
@@ -870,9 +876,11 @@ int FmiRunner::loadFile(ReaderElement& elem)
             auto fed = std::make_unique<FmiModelExchangeFederate>(name, std::move(obj), fedInfo);
             applyFmuParameters(elem, *fed);
             const auto localStep = elem.hasAttribute("steptime") ?
-                loadTimeFromString(elem.getAttributeText("steptime"), time_units::s) : stepTime;
+                loadTimeFromString(elem.getAttributeText("steptime"), time_units::s) :
+                stepTime;
             const auto start = elem.hasAttribute("starttime") ?
-                loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) : helics::timeZero;
+                loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
+                helics::timeZero;
             if (!input_variables.empty()) {
                 fed->setInputs(input_variables);
             }

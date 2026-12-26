@@ -216,7 +216,8 @@ Value CoSimulation::get(const Variable& variable)
 {
     if (state == State::terminated || state == State::error ||
         (state == State::step && valuesSetInStep)) {
-        throw std::runtime_error("Cannot read FMI 3 variable in the current state: " + variable.name);
+        throw std::runtime_error("Cannot read FMI 3 variable in the current state: " +
+                                 variable.name);
     }
     try {
         return getValue(runtime->binary, instance, variable);
