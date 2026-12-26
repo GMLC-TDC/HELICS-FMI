@@ -25,6 +25,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <unordered_map>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace helicsfmi {
 namespace {
