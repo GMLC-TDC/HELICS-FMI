@@ -18,6 +18,7 @@ set(helics_fmi_test_sources
     FeedthroughHelicsTests.cpp
     Fmi3HelicsTests.cpp
     Fmi2TimingHelicsTests.cpp
+    ModelExchangeHelicsTests.cpp
     ResourceHelicsTests.cpp
     helicsFmiFailureTests.cpp
     matrixDataTests.cpp

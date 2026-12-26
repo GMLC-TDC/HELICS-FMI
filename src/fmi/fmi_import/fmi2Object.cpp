@@ -136,7 +136,7 @@ void fmi2Object::setMode(FmuMode mode)
             break;
     }
 
-    if (ret == fmi2OK) {
+    if (ret == fmi2OK || ret == fmi2Warning) {
         currentMode = mode;
     } else if (currentMode == mode) {
         ret = fmi2OK;

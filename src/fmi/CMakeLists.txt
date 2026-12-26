@@ -13,6 +13,8 @@ set(fmiImport_sources
     fmi_import/fmiInfo.cpp
     fmi_import/fmi3Binary.cpp
     fmi_import/fmi3CoSimulation.cpp
+    fmi_import/fmi3ModelExchange.cpp
+    fmi_import/fmi3ValueAccess.cpp
     fmi_import/fmi3ModelDescription.cpp
     fmi_import/fmi2Object.cpp
     fmi_import/fmi2ModelExchangeObject.cpp
@@ -28,6 +30,8 @@ set(fmiImport_headers
     fmi_import/fmiObjects.h
     fmi_import/fmi3Binary.h
     fmi_import/fmi3CoSimulation.h
+    fmi_import/fmi3ModelExchange.h
+    fmi_import/fmi3ValueAccess.h
     fmi_import/fmi3ModelDescription.h
     fmi_import/fmiEnumDefinitions.h
     fmi_import/fmiLibraryManager.h

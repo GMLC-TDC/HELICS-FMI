@@ -1,8 +1,8 @@
 FMI 3 support
 =============
 
-HELICS-FMI supports basic FMI 3 co-simulation alongside the existing FMI 2
-execution paths. FMI 1 support is not a project goal. The FMI 3 importer reads
+HELICS-FMI supports FMI 3 co-simulation and model exchange alongside FMI 2.
+FMI 1 support is not a project goal. The FMI 3 importer reads
 model metadata, loads the native binary, instantiates the FMU with a log
 callback and resource path, initializes it, and advances it at HELICS time
 grants. FMU-requested termination is propagated to the federate.
@@ -17,10 +17,12 @@ The current implementation does not negotiate event mode or early returns.
 FMUs must handle their internal events and complete each requested step at the
 HELICS grant; a different last successful time or an early return is reported
 as an error. A fixed-step FMU also fails if a HELICS grant requires a different
-step size. FMI 3 model exchange, scheduled execution, externally managed clocks,
-and structural reconfiguration remain future work. System files can mix FMI 2
-and FMI 3 FMUs; per-FMU configuration files and nonzero start times are not yet
-supported for FMI 3.
+step size. Model exchange uses CVODE for continuous states and supports state
+events, scheduled time events and completed-step events. See
+:doc:`model_exchange` for details. Scheduled execution, externally managed
+clocks, and structural reconfiguration remain future work. System files can mix
+FMI 2 and FMI 3 FMUs. Per-FMU configuration files remain unsupported for FMI 3,
+and nonzero start times are supported only for model exchange.
 
 The importer also offers ``saveState()`` and ``restoreState()`` for
 co-simulation FMUs that advertise state support. Saved states retain the

@@ -8,9 +8,10 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi3Binary.h"
 #include "fmi3FunctionTypes.h"
+#include "fmi3ModelDescription.h"
 #include "fmi3PlatformTypes.h"
+#include "fmi3ValueAccess.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -18,11 +19,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 
 namespace fmi3 {
-
-using Value = std::variant<double, std::int64_t, bool, std::string>;
 
 struct StepResult {
     double time{};
