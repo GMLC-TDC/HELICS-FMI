@@ -96,7 +96,7 @@ struct ModelExchangeIntegrator::Impl {
         }
     }
 
-    void reinitialize()
+    void reinitialize() const
     {
         if (memory == nullptr) {
             return;
