@@ -8,12 +8,31 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "FmiModelExchangeFederate.hpp"
 
 #include "FmiHelics.hpp"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
+#include "fmi/fmi_import/fmi3ModelExchange.h"
+#include "fmi/fmi_import/fmi3ValueAccess.h"
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiImport.h"
+#include "fmi/fmi_import/fmiInfo.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "helics/application_api/Federate.hpp"
+#include "helics/application_api/FederateInfo.hpp"
+#include "helics/application_api/helicsTypes.hpp"
+#include "helics/core/CoreTypes.hpp"
+#include "helics/core/helicsTime.hpp"
+#include "helics/helics_enums.h"
 #include "solvers/ModelExchangeIntegrator.h"
+#include "solvers/SolverMode.hpp"
+#include "solvers/solver_definitions.hpp"
+#include "utilities/MatrixData.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
+#include <fmi2FunctionTypes.h>
+#include <fmi2TypesPlatform.h>
+#include <fmi3FunctionTypes.h>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -47,8 +66,9 @@ namespace {
     {
         return {.enterEvent = false,
                 .terminate = static_cast<bool>(info.terminateSimulation),
-                .nextTime = info.nextEventTimeDefined ? std::optional<double>(info.nextEventTime) :
-                                                        std::nullopt};
+                .nextTime = (info.nextEventTimeDefined != 0) ?
+                    std::optional<double>(info.nextEventTime) :
+                    std::nullopt};
     }
 
     griddyn::ExchangeEvent exchangeEvent(const fmi3::EventResult& info)
@@ -142,9 +162,12 @@ void FmiModelExchangeFederate::loadFMUInformation()
     } else if (me3) {
         me3->setLogger(
             [this](fmi3Status status, std::string_view category, std::string_view message) {
-                const auto level = status >= fmi3Error ? HELICS_LOG_LEVEL_ERROR :
-                    status == fmi3Warning              ? HELICS_LOG_LEVEL_WARNING :
-                                                         HELICS_LOG_LEVEL_DEBUG;
+                auto level = HELICS_LOG_LEVEL_DEBUG;
+                if (status >= fmi3Error) {
+                    level = HELICS_LOG_LEVEL_ERROR;
+                } else if (status == fmi3Warning) {
+                    level = HELICS_LOG_LEVEL_WARNING;
+                }
                 fed.logMessage(level, std::string(category) + ": " + std::string(message));
             });
         for (const auto& variable : me3->description().variables) {
@@ -408,7 +431,7 @@ bool FmiModelExchangeFederate::runSimulation(helics::Time stop)
     if (stop <= helics::timeZero) {
         stop = 30.0;
     }
-    const double start = static_cast<double>(timeBias);
+    const auto start = static_cast<double>(timeBias);
     const double end = start + static_cast<double>(stop);
     fed.enterInitializingMode();
     if (me) {
@@ -458,7 +481,8 @@ bool FmiModelExchangeFederate::runSimulation(helics::Time stop)
         !me->fmuInformation().checkFlag(fmuCapabilityFlags::completedIntegratorStepNotNeeded,
                                         fmu_type::modelExchange)) {
         callbacks.completedStep = [this]() -> griddyn::ExchangeEvent {
-            fmi2Boolean enter{}, terminate{};
+            fmi2Boolean enter{};
+            fmi2Boolean terminate{};
             me->completedIntegratorStep(fmi2False, &enter, &terminate);
             return {.enterEvent = static_cast<bool>(enter),
                     .terminate = static_cast<bool>(terminate),

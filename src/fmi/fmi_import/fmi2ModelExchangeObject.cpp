@@ -44,7 +44,7 @@ void fmi2ModelExchangeObject::setMode(FmuMode mode)
             throw fmiErrorException();
         }
         const auto eventInfo = finishEventIteration();
-        if (eventInfo.terminateSimulation) {
+        if (eventInfo.terminateSimulation != 0) {
             throw fmiErrorException();
         }
         return;
@@ -67,16 +67,24 @@ fmi2EventInfo fmi2ModelExchangeObject::finishEventIteration()
     for (int iteration = 0; iteration < 1000; ++iteration) {
         fmi2EventInfo update{};
         newDiscreteStates(&update);
-        result.nominalsOfContinuousStatesChanged |= update.nominalsOfContinuousStatesChanged;
-        result.valuesOfContinuousStatesChanged |= update.valuesOfContinuousStatesChanged;
+        result.nominalsOfContinuousStatesChanged =
+            (result.nominalsOfContinuousStatesChanged != fmi2False ||
+             update.nominalsOfContinuousStatesChanged != fmi2False) ?
+            fmi2True :
+            fmi2False;
+        result.valuesOfContinuousStatesChanged =
+            (result.valuesOfContinuousStatesChanged != fmi2False ||
+             update.valuesOfContinuousStatesChanged != fmi2False) ?
+            fmi2True :
+            fmi2False;
         result.newDiscreteStatesNeeded = update.newDiscreteStatesNeeded;
         result.terminateSimulation = update.terminateSimulation;
         result.nextEventTimeDefined = update.nextEventTimeDefined;
         result.nextEventTime = update.nextEventTime;
-        if (result.terminateSimulation) {
+        if (result.terminateSimulation != 0) {
             return result;
         }
-        if (!result.newDiscreteStatesNeeded) {
+        if (result.newDiscreteStatesNeeded == 0) {
             handleNonOKReturnValues(ModelExchangeFunctions->fmi2EnterContinuousTimeMode(comp));
             currentMode = FmuMode::CONTINUOUS_TIME;
             return result;

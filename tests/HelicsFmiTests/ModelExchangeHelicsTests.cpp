@@ -10,6 +10,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 #include "helics/core/CoreTypes.hpp"
+#include "helics/core/helicsTime.hpp"
 #include "helics/helics_enums.h"
 #include "temporaryFmuDirectory.h"
 #include "utilities/zipUtilities.h"

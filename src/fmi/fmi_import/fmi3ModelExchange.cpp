@@ -6,12 +6,19 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "fmi3ModelExchange.h"
 
+#include "fmi/fmi_import/fmi3Binary.h"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
+#include "fmi/fmi_import/fmi3ValueAccess.h"
 #include "fmi3FunctionTypes.h"
 
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fmi3PlatformTypes.h>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -196,8 +203,11 @@ EventResult ModelExchange::updateDiscreteStates()
 {
     EventResult result;
     for (int iteration = 0; iteration < 1000; ++iteration) {
-        fmi3Boolean update{}, terminateSimulation{}, nominalsChanged{}, valuesChanged{},
-            nextDefined{};
+        fmi3Boolean update{};
+        fmi3Boolean terminateSimulation{};
+        fmi3Boolean nominalsChanged{};
+        fmi3Boolean valuesChanged{};
+        fmi3Boolean nextDefined{};
         fmi3Float64 nextTime{};
         check(functions->updateDiscreteStates(instance,
                                               &update,
@@ -308,7 +318,8 @@ EventResult ModelExchange::completedIntegratorStep()
     requireContinuous();
     EventResult result;
     if (needsCompletedIntegratorStep()) {
-        fmi3Boolean enter{}, terminateSimulation{};
+        fmi3Boolean enter{};
+        fmi3Boolean terminateSimulation{};
         check(functions->completedStep(instance, fmi3False, &enter, &terminateSimulation),
               "fmi3CompletedIntegratorStep");
         result.enterEvent = enter;

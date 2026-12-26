@@ -38,7 +38,7 @@ class ModelExchange {
     ModelExchange& operator=(const ModelExchange&) = delete;
 
     const ModelDescription& description() const { return model; }
-    void setLogger(Logger logger);
+    void setLogger(Logger callback);
     void enterInitialization(double start, double stop);
     EventResult exitInitialization();
     EventResult enterEventMode(const std::function<void()>& applyInputs = {});

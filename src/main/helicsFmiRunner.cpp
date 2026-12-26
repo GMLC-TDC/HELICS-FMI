@@ -8,6 +8,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helicsFmiRunner.hpp"
 
 #include "fmi/fmi_import/fmi3CoSimulation.h"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi/fmi_import/fmi3ModelExchange.h"
 #include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi/fmi_import/fmiImport.h"
@@ -293,7 +294,8 @@ int FmiRunner::load()
                 if (!description.load(fmi.getExtractionDirectory() / "modelDescription.xml")) {
                     throw std::runtime_error(description.error());
                 }
-                if (cosimFmu && description.interfaceInfo(fmi3::InterfaceType::coSimulation)) {
+                if (cosimFmu &&
+                    (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
                     auto obj =
                         std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
                     fmi3CosimFeds.push_back(
@@ -722,7 +724,7 @@ int FmiRunner::loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib)
     const auto start = elem.hasAttribute("starttime") ?
         loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
         helics::timeZero;
-    if (cosimFmu && description.interfaceInfo(fmi3::InterfaceType::coSimulation)) {
+    if (cosimFmu && (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
         if (start != helics::timeZero) {
             LOG_ERROR("FMI 3 co-simulation with nonzero start time is not supported");
             return errorTerminate(INCORRECT_FMU);

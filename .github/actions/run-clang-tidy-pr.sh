@@ -30,7 +30,7 @@ for file in "${files[@]}"; do
     echo "Running clang-tidy for $file"
     # run-clang-tidy treats the path filter as a regular expression.
     file_pattern=$(printf '%s' "$file" | sed 's/[][\\.^$*+?(){}|]/\\&/g')
-    if ! run-clang-tidy -p build -quiet "/${file_pattern}$"; then
+    if ! run-clang-tidy -p build -quiet -config-file="${GITHUB_WORKSPACE}/.clang-tidy" "/${file_pattern}$"; then
         result=1
     fi
 done

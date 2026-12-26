@@ -6,13 +6,22 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "ModelExchangeIntegrator.h"
 
+#include "sundials/sundials_linearsolver.h"
+#include "sundials/sundials_matrix.h"
+#include "sundials/sundials_nvector.h"
+#include "sundials/sundials_types.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cvode/cvode.h>
 #include <cvode/cvode_ls.h>
 #include <exception>
+#include <functional>
 #include <limits>
+#include <memory>
 #include <nvector/nvector_serial.h>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <sundials/sundials_context.h>

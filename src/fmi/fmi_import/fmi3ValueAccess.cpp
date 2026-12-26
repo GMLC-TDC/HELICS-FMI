@@ -6,16 +6,20 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "fmi3ValueAccess.h"
 
+#include "fmi/fmi_import/fmi3Binary.h"
+#include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi3FunctionTypes.h"
 
 #include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <fmi3PlatformTypes.h>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
-#include <variant>
 
 namespace fmi3 {
 namespace {
