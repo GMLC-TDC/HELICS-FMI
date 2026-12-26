@@ -35,11 +35,15 @@ add_executable(fmi-tests ${fmi_test_sources})
 add_library(fmi3_incomplete_binary SHARED fmi3IncompleteBinary.cpp)
 add_library(fmi2_minimal_binary SHARED fmi2MinimalBinary.cpp)
 add_library(fmi3_me_test_binary SHARED fmi3ModelExchangeTestBinary.cpp)
-target_include_directories(fmi3_me_test_binary PRIVATE "${PROJECT_SOURCE_DIR}/ThirdParty/reference/include")
+target_include_directories(
+    fmi3_me_test_binary PRIVATE "${PROJECT_SOURCE_DIR}/ThirdParty/reference/include"
+)
 add_dependencies(fmi-tests fmi3_incomplete_binary)
 add_dependencies(fmi-tests fmi2_minimal_binary)
 add_dependencies(fmi-tests fmi3_me_test_binary)
-target_compile_definitions(fmi-tests PRIVATE FMI3_ME_TEST_BINARY="$<TARGET_FILE:fmi3_me_test_binary>")
+target_compile_definitions(
+    fmi-tests PRIVATE FMI3_ME_TEST_BINARY="$<TARGET_FILE:fmi3_me_test_binary>"
+)
 target_compile_definitions(
     fmi-tests PRIVATE -DFMI3_INCOMPLETE_BINARY=\"$<TARGET_FILE:fmi3_incomplete_binary>\"
                       -DFMI2_MINIMAL_BINARY=\"$<TARGET_FILE:fmi2_minimal_binary>\"
