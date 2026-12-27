@@ -165,10 +165,10 @@ bool ModelDescription::load(const std::filesystem::path& file)
             const auto relative = node.attribute("relativeQuantity");
             const auto effectiveUnit =
                 var.unit.empty() ? declared.attribute("unit").value() : var.unit;
-            var.units = resolveFmiUnit(effectiveUnit,
-                                       relative ? relative.as_bool() :
-                                                  declared.attribute("relativeQuantity").as_bool(),
-                                       definitions);
+            const bool relativeQuantity = relative.empty() ?
+                declared.attribute("relativeQuantity").as_bool() :
+                relative.as_bool();
+            var.units = resolveFmiUnit(effectiveUnit, relativeQuantity, definitions);
         }
         if (const auto start = node.attribute("start"); !start.empty()) {
             var.start = start.value();
