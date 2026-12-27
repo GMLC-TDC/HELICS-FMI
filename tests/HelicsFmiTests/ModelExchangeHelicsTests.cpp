@@ -174,3 +174,8 @@ TEST(modelExchangeHelics, fmi3DiscreteInputAtStop)
 {
     checkInputEvent(true, true);
 }
+
+TEST(modelExchangeHelics, fmi2DiscreteInputAtStop)
+{
+    checkInputEvent(false, true);
+}

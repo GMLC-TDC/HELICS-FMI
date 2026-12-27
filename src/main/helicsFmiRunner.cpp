@@ -39,6 +39,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -55,6 +56,35 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 namespace helicsfmi {
 
 namespace {
+    enum class FmuInterface : std::uint8_t { CO_SIMULATION, MODEL_EXCHANGE };
+
+    FmuInterface
+        selectInterface(bool preferCoSimulation, bool hasCoSimulation, bool hasModelExchange)
+    {
+        if (preferCoSimulation && hasCoSimulation) {
+            return FmuInterface::CO_SIMULATION;
+        }
+        if (hasModelExchange) {
+            return FmuInterface::MODEL_EXCHANGE;
+        }
+        throw std::invalid_argument(preferCoSimulation ? "FMU provides no supported interface" :
+                                                         "FMU does not provide model exchange");
+    }
+
+    FmuInterface selectInterface(const FmiLibrary& library, bool preferCoSimulation)
+    {
+        return selectInterface(preferCoSimulation,
+                               library.checkFlag(fmuCapabilityFlags::coSimulationCapable),
+                               library.checkFlag(fmuCapabilityFlags::modelExchangeCapable));
+    }
+
+    FmuInterface selectInterface(const fmi3::ModelDescription& model, bool preferCoSimulation)
+    {
+        return selectInterface(preferCoSimulation,
+                               model.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr,
+                               model.interfaceInfo(fmi3::InterfaceType::modelExchange) != nullptr);
+    }
+
     template<class Federate>
     void applyFmuParameters(ReaderElement& elem, Federate& fed)
     {
@@ -294,8 +324,7 @@ int FmiRunner::load()
                 if (!description.load(fmi.getExtractionDirectory() / "modelDescription.xml")) {
                     throw std::runtime_error(description.error());
                 }
-                if (cosimFmu &&
-                    (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
+                if (selectInterface(description, cosimFmu) == FmuInterface::CO_SIMULATION) {
                     auto obj =
                         std::make_unique<fmi3::CoSimulation>(fmi.getExtractionDirectory(), "obj1");
                     fmi3CosimFeds.push_back(
@@ -312,7 +341,7 @@ int FmiRunner::load()
                 }
                 LOG_ERROR(std::format("error loading fmu: error code={}", fmi.getErrorCode()));
                 return errorTerminate(INVALID_FMU);
-            } else if (cosimFmu && fmi.checkFlag(fmuCapabilityFlags::coSimulationCapable)) {
+            } else if (selectInterface(fmi, cosimFmu) == FmuInterface::CO_SIMULATION) {
                 std::shared_ptr<fmi2CoSimObject> obj = fmi.createCoSimulationObject("obj1");
                 if (!obj) {
                     LOG_ERROR("unable to create cosim object ");
@@ -724,7 +753,7 @@ int FmiRunner::loadFmi3File(ReaderElement& elem, FmiLibrary& fmilib)
     const auto start = elem.hasAttribute("starttime") ?
         loadTimeFromString(elem.getAttributeText("starttime"), time_units::s) :
         helics::timeZero;
-    if (cosimFmu && (description.interfaceInfo(fmi3::InterfaceType::coSimulation) != nullptr)) {
+    if (selectInterface(description, cosimFmu) == FmuInterface::CO_SIMULATION) {
         if (start != helics::timeZero) {
             LOG_ERROR("FMI 3 co-simulation with nonzero start time is not supported");
             return errorTerminate(INCORRECT_FMU);
@@ -806,7 +835,7 @@ int FmiRunner::loadFile(ReaderElement& elem)
         } else if (!loaded) {
             LOG_ERROR(std::format("Unable to load FMU {}: {}", str, *diagnostic));
             return errorTerminate(INVALID_FMU);
-        } else if (cosimFmu && fmilib->checkFlag(fmuCapabilityFlags::coSimulationCapable)) {
+        } else if (selectInterface(*fmilib, cosimFmu) == FmuInterface::CO_SIMULATION) {
             std::shared_ptr<fmi2CoSimObject> obj =
                 fmilib->createCoSimulationObject(elem.getAttributeText("name"));
             if (!obj) {
