@@ -7,6 +7,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "fmi/fmi_import/fmi3CoSimulation.h"
+#include "fmi/fmi_import/fmiUnits.h"
 #include "helics/application_api/Inputs.hpp"
 #include "helics/application_api/Publications.hpp"
 #include "helics/application_api/ValueFederate.hpp"
@@ -45,6 +46,7 @@ class Fmi3CoSimFederate {
     std::unique_ptr<fmi3::CoSimulation> instance;
     std::vector<InputBinding> inputs;
     std::vector<OutputBinding> outputs;
+    FmiUnitMapping timeUnits;
     helics::Time stepTime{1.0};
     bool configured{false};
 };

@@ -139,11 +139,12 @@ FmiModelExchangeFederate::~FmiModelExchangeFederate()
 void FmiModelExchangeFederate::loadModel(const std::string& fmu, const std::string& name)
 {
     FmiLibrary library;
+    library.deleteFMUdirectory();
     if (library.loadFMU(fmu)) {
         me = library.createModelExchangeObject(name);
     } else if (library.getErrorCode() == FmiInfo::unsupportedVersion &&
                library.getInfo()->getString("fmiVersion") == "3.0") {
-        me3 = std::make_unique<fmi3::ModelExchange>(library.getExtractionDirectory(), name);
+        me3 = std::make_unique<fmi3::ModelExchange>(library.shareExtractionDirectory(), name);
     } else {
         throw std::runtime_error("Unable to load model exchange FMU: " + fmu);
     }
@@ -202,16 +203,25 @@ void FmiModelExchangeFederate::configure(helics::Time step, helics::Time startTi
         pubs.reserve(output_list.size());
         for (std::size_t index = 0; index < input_list.size(); ++index) {
             const auto& variable = me->getInput(static_cast<int>(index));
-            inputs.emplace_back(&fed, input_list[index], getHelicsType(variable.type));
+            inputUnits.push_back(me->fmuInformation().unitMapping(variable));
+            inputs.emplace_back(&fed,
+                                input_list[index],
+                                getHelicsType(variable.type),
+                                inputUnits.back().unit);
         }
         for (std::size_t index = 0; index < output_list.size(); ++index) {
             const auto& variable = me->getOutput(static_cast<int>(index));
-            pubs.emplace_back(&fed, output_list[index], getHelicsType(variable.type));
+            outputUnits.push_back(me->fmuInformation().unitMapping(variable));
+            pubs.emplace_back(&fed,
+                              output_list[index],
+                              getHelicsType(variable.type),
+                              outputUnits.back().unit);
         }
         if (step <= helics::timeZero) {
             step = me->fmuInformation().getExperiment().stepSize;
         }
     } else {
+        timeUnits = me3->description().timeMapping();
         std::unordered_map<std::string_view, const fmi3::Variable*> variables;
         for (const auto& variable : me3->description().variables) {
             if (variable.causality == "input" || variable.causality == "output") {
@@ -237,10 +247,10 @@ void FmiModelExchangeFederate::configure(helics::Time step, helics::Time startTi
         inputs.reserve(inputs3.size());
         pubs.reserve(outputs3.size());
         for (const auto* variable : inputs3) {
-            inputs.emplace_back(&fed, variable->name, helicsType(*variable));
+            inputs.emplace_back(&fed, variable->name, helicsType(*variable), variable->units.unit);
         }
         for (const auto* variable : outputs3) {
-            pubs.emplace_back(&fed, variable->name, helicsType(*variable));
+            pubs.emplace_back(&fed, variable->name, helicsType(*variable), variable->units.unit);
         }
     }
     if (step <= helics::timeZero) {
@@ -307,10 +317,14 @@ void FmiModelExchangeFederate::publishOutputs()
 {
     for (std::size_t index = 0; index < pubs.size(); ++index) {
         if (me) {
-            publishOutput(pubs[index], me.get(), index, logLevel >= HELICS_LOG_LEVEL_DATA);
+            publishOutput(pubs[index],
+                          me.get(),
+                          index,
+                          logLevel >= HELICS_LOG_LEVEL_DATA,
+                          outputUnits[index]);
         } else {
             std::visit([&](const auto& value) { pubs[index].publish(value); },
-                       me3->get(*outputs3[index]));
+                       toInterfaceValue(me3->get(*outputs3[index]), outputs3[index]->units));
         }
     }
 }
@@ -324,12 +338,16 @@ void FmiModelExchangeFederate::readInputs()
 {
     for (std::size_t index = 0; index < inputs.size(); ++index) {
         if (me) {
-            grabInput(inputs[index], me.get(), index, logLevel >= HELICS_LOG_LEVEL_DATA);
+            grabInput(inputs[index],
+                      me.get(),
+                      index,
+                      logLevel >= HELICS_LOG_LEVEL_DATA,
+                      inputUnits[index]);
         } else if (inputs[index].isUpdated()) {
             const auto& variable = *inputs3[index];
             switch (helicsType(variable)) {
                 case helics::DataType::HELICS_DOUBLE:
-                    me3->set(variable, inputs[index].getValue<double>());
+                    me3->set(variable, variable.units.toModel(inputs[index].getValue<double>()));
                     break;
                 case helics::DataType::HELICS_BOOL:
                     me3->set(variable, inputs[index].getValue<bool>());
@@ -431,8 +449,10 @@ bool FmiModelExchangeFederate::runSimulation(helics::Time stop)
     if (stop <= helics::timeZero) {
         stop = 30.0;
     }
-    const auto start = static_cast<double>(timeBias);
-    const double end = start + static_cast<double>(stop);
+    // CVODE uses the FMU's time coordinate, so derivatives and scheduled
+    // events from the FMU can be passed through in their native units.
+    const auto start = timeUnits.toModel(static_cast<double>(timeBias));
+    const auto end = timeUnits.toModel(static_cast<double>(timeBias + stop));
     fed.enterInitializingMode();
     if (me) {
         me->setupExperiment(false, 0.0, start, true, end);
@@ -442,10 +462,10 @@ bool FmiModelExchangeFederate::runSimulation(helics::Time stop)
     }
     for (std::size_t index = 0; index < inputs.size(); ++index) {
         if (me) {
-            setDefault(inputs[index], me.get(), index);
+            setDefault(inputs[index], me.get(), index, inputUnits[index]);
         } else {
             std::visit([&](const auto& value) { inputs[index].setDefault(value); },
-                       me3->get(*inputs3[index]));
+                       toInterfaceValue(me3->get(*inputs3[index]), inputs3[index]->units));
         }
     }
     publishOutputs();
@@ -518,7 +538,7 @@ bool FmiModelExchangeFederate::runSimulation(helics::Time stop)
         if (granted <= current || granted > stop) {
             throw std::runtime_error("HELICS did not grant a valid model exchange time");
         }
-        if (!integrator.advance(start + static_cast<double>(granted))) {
+        if (!integrator.advance(timeUnits.toModel(static_cast<double>(timeBias + granted)))) {
             break;
         }
         current = granted;

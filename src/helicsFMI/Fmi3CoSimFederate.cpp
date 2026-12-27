@@ -6,6 +6,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "Fmi3CoSimFederate.hpp"
 
+#include "FmiHelics.hpp"
 #include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi3FunctionTypes.h"
@@ -75,6 +76,7 @@ void Fmi3CoSimFederate::configure(helics::Time step,
         throw std::invalid_argument("FMI 3 step size must be positive");
     }
     stepTime = step;
+    timeUnits = instance->description().timeMapping();
     // Request each communication point explicitly, including shorter grants.
     fed.setProperty(HELICS_PROPERTY_TIME_PERIOD, helics::timeZero);
     const auto& variables = instance->description().variables;
@@ -85,11 +87,14 @@ void Fmi3CoSimFederate::configure(helics::Time step,
         }
         if (input) {
             inputs.push_back({.variable = &variable,
-                              .input = helics::Input(&fed, variable.name, helicsType(variable))});
+                              .input = helics::Input(
+                                  &fed, variable.name, helicsType(variable), variable.units.unit)});
         } else {
-            outputs.push_back(
-                {.variable = &variable,
-                 .publication = helics::Publication(&fed, variable.name, helicsType(variable))});
+            outputs.push_back({.variable = &variable,
+                               .publication = helics::Publication(&fed,
+                                                                  variable.name,
+                                                                  helicsType(variable),
+                                                                  variable.units.unit)});
         }
         return true;
     };
@@ -136,7 +141,7 @@ void Fmi3CoSimFederate::publishOutputs()
 {
     for (auto& binding : outputs) {
         std::visit([&](const auto& value) { binding.publication.publish(value); },
-                   instance->get(*binding.variable));
+                   toInterfaceValue(instance->get(*binding.variable), binding.variable->units));
     }
 }
 
@@ -148,7 +153,8 @@ void Fmi3CoSimFederate::readInputs()
         }
         switch (helicsType(*binding.variable)) {
             case helics::DataType::HELICS_DOUBLE:
-                instance->set(*binding.variable, binding.input.getValue<double>());
+                instance->set(*binding.variable,
+                              binding.variable->units.toModel(binding.input.getValue<double>()));
                 break;
             case helics::DataType::HELICS_BOOL:
                 instance->set(*binding.variable, binding.input.getValue<bool>());
@@ -170,10 +176,11 @@ bool Fmi3CoSimFederate::run(helics::Time stop)
             stop = 30.0;
         }
         fed.enterInitializingMode();
-        instance->enterInitialization(0.0, static_cast<double>(stop));
+        instance->enterInitialization(timeUnits.toModel(0.0),
+                                      timeUnits.toModel(static_cast<double>(stop)));
         for (auto& binding : inputs) {
             std::visit([&](const auto& value) { binding.input.setDefault(value); },
-                       instance->get(*binding.variable));
+                       toInterfaceValue(instance->get(*binding.variable), binding.variable->units));
         }
         publishOutputs();
         if (fed.enterExecutingMode(helics::IterationRequest::ITERATE_IF_NEEDED) ==
@@ -191,8 +198,9 @@ bool Fmi3CoSimFederate::run(helics::Time stop)
             if (granted <= current || granted > stop) {
                 throw std::runtime_error("HELICS did not grant a valid FMI 3 communication time");
             }
-            const auto result = instance->step(static_cast<double>(current),
-                                               static_cast<double>(granted - current));
+            const auto result =
+                instance->step(timeUnits.toModel(static_cast<double>(current)),
+                               static_cast<double>(granted - current) / timeUnits.factor);
             current = granted;
             publishOutputs();
             if (result.terminateRequested) {

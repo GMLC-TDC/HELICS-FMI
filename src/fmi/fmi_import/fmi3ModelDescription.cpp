@@ -7,17 +7,24 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi3ModelDescription.h"
 
+#include "fmiUnits.h"
+
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
+#include <map>
 #include <pugixml.hpp>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace fmi3 {
 namespace {
@@ -50,6 +57,32 @@ namespace {
                                                   "Enumeration",
                                                   "Clock"};
         return std::ranges::find(types, type) != std::end(types);
+    }
+
+    std::vector<FmiUnit> loadUnits(const pugi::xml_node& root)
+    {
+        std::vector<FmiUnit> definitions;
+        constexpr double invalid = std::numeric_limits<double>::quiet_NaN();
+        for (const auto& node : root.child("UnitDefinitions").children("Unit")) {
+            FmiUnit unit;
+            unit.name = node.attribute("name").value();
+            if (const auto base = node.child("BaseUnit")) {
+                unit.hasBaseUnit = true;
+                for (const auto& attr : base.attributes()) {
+                    const std::string_view name = attr.name();
+                    if (name == "factor") {
+                        unit.factor = attr.as_double(invalid);
+                    } else if (name == "offset") {
+                        unit.offset = attr.as_double(invalid);
+                    } else {
+                        unit.baseUnits.emplace_back(name, attr.as_double(invalid));
+                    }
+                }
+                unit.buildBaseUnit();
+            }
+            definitions.push_back(std::move(unit));
+        }
+        return definitions;
     }
 }  // namespace
 
@@ -102,6 +135,17 @@ bool ModelDescription::load(const std::filesystem::path& file)
     if (!modelVariables) {
         return fail("Missing ModelVariables");
     }
+    std::vector<FmiUnit> definitions;
+    try {
+        definitions = loadUnits(root);
+    }
+    catch (const std::invalid_argument& error) {
+        return fail(error.what());
+    }
+    std::map<std::string_view, pugi::xml_node> types;
+    for (const auto& type : root.child("TypeDefinitions").children()) {
+        types.emplace(type.attribute("name").value(), type);
+    }
     std::unordered_set<std::string> names;
     for (const auto& node : modelVariables.children()) {
         Variable var;
@@ -115,6 +159,17 @@ bool ModelDescription::load(const std::filesystem::path& file)
         var.variability = node.attribute("variability").value();
         var.declaredType = node.attribute("declaredType").value();
         var.unit = node.attribute("unit").value();
+        if (var.type == "Float32" || var.type == "Float64") {
+            const auto type = types.find(var.declaredType);
+            const auto declared = type == types.end() ? pugi::xml_node{} : type->second;
+            const auto relative = node.attribute("relativeQuantity");
+            const auto effectiveUnit =
+                var.unit.empty() ? declared.attribute("unit").value() : var.unit;
+            var.units = resolveFmiUnit(effectiveUnit,
+                                       relative ? relative.as_bool() :
+                                                  declared.attribute("relativeQuantity").as_bool(),
+                                       definitions);
+        }
         if (const auto start = node.attribute("start"); !start.empty()) {
             var.start = start.value();
         }
@@ -183,5 +238,18 @@ const Variable* ModelDescription::findVariable(const std::string& name) const
     const auto found =
         std::ranges::find_if(variables, [&](const auto& var) { return var.name == name; });
     return found == variables.end() ? nullptr : &*found;
+}
+
+FmiUnitMapping ModelDescription::timeMapping() const
+{
+    const auto independent = std::ranges::find(variables, "independent", &Variable::causality);
+    if (independent == variables.end() || independent->units.unit.empty()) {
+        return {.unit = "s"};
+    }
+    const auto mapping = independent->units.inUnits("s");
+    if (!std::isfinite(mapping.factor) || mapping.factor <= 0.0 || !std::isfinite(mapping.offset)) {
+        throw std::invalid_argument("Invalid FMI 3 independent variable time conversion");
+    }
+    return mapping;
 }
 }  // namespace fmi3

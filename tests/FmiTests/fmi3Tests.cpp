@@ -19,6 +19,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -65,6 +66,41 @@ TEST(fmi3Metadata, readsReferenceFmuAndValueReferenceDependencies)
     ASSERT_TRUE(stateDerivative->dependencies.has_value());
     ASSERT_EQ(stateDerivative->dependencies.value_or(std::vector<std::uint32_t>{}).size(), 1U);
     EXPECT_EQ(stateDerivative->dependencies.value_or(std::vector<std::uint32_t>{}).at(0), 3U);
+}
+
+TEST(fmi3Metadata, convertsAbsoluteAndRelativeTemperatureFromDeclaredType)
+{
+    const TemporaryFmuDirectory directory;
+    const auto file = directory.path() / "modelDescription.xml";
+    std::ofstream(file)
+        << R"(<fmiModelDescription fmiVersion="3.0" modelName="M" instantiationToken="token">
+      <CoSimulation modelIdentifier="M"/>
+      <UnitDefinitions>
+        <Unit name="customTemperature"><BaseUnit K="1" factor="2" offset="273.15"/>
+          <DisplayUnit name="unusedDisplay" factor="10" offset="15"/>
+        </Unit>
+      </UnitDefinitions>
+      <TypeDefinitions><Float64Type name="Temp" unit="customTemperature"
+                                      displayUnit="unusedDisplay" relativeQuantity="true"/></TypeDefinitions>
+      <ModelVariables>
+        <Float64 name="delta" valueReference="1" declaredType="Temp"/>
+        <Float64 name="absolute" valueReference="2" declaredType="Temp" relativeQuantity="false"/>
+        <Float64 name="independent" valueReference="3" causality="independent" declaredType="Temp"/>
+      </ModelVariables>
+      <ModelStructure/>
+    </fmiModelDescription>)";
+    fmi3::ModelDescription info;
+    ASSERT_TRUE(info.load(file)) << info.error();
+    const auto* delta = info.findVariable("delta");
+    const auto* absolute = info.findVariable("absolute");
+    ASSERT_NE(delta, nullptr);
+    ASSERT_NE(absolute, nullptr);
+    EXPECT_EQ(delta->units.unit, "K");
+    EXPECT_EQ(absolute->units.unit, "K");
+    EXPECT_DOUBLE_EQ(delta->units.toInterface(10.0), 20.0);
+    EXPECT_DOUBLE_EQ(absolute->units.toInterface(10.0), 293.15);
+    EXPECT_NEAR(absolute->units.toModel(293.15), 10.0, 1e-12);
+    EXPECT_THROW(static_cast<void>(info.timeMapping()), std::invalid_argument);
 }
 
 TEST(fmi3Metadata, preservesArrayDimensionsAndOmittedDependencies)

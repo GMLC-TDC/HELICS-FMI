@@ -12,7 +12,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi2TypesPlatform.h"
 #include "fmiEnumDefinitions.h"
-#include "units/units.hpp"
+#include "fmiUnits.h"
 #include "utilities/MatrixDataOrdered.hpp"
 
 #ifdef __GNUC__
@@ -27,6 +27,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <bitset>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,6 +52,8 @@ class VariableInformation {
     std::string description;
     std::string declType;
     std::string unit;
+    std::string displayUnit;
+    std::optional<bool> relativeQuantity;
     std::string initial;
     bool multiSet = false;
     bool reinit = false;
@@ -62,23 +65,6 @@ class VariableInformation {
     double start = 0;
     double min = -1e48;
     double max = 1e48;
-};
-
-class FmiUnitDef {
-  public:
-    std::string name;
-    double factor{1.0};
-    double offset{0.0};
-    FmiUnitDef() = default;
-    FmiUnitDef(std::string_view n, double mult): name(n), factor(mult) {}
-};
-
-/** data class for storing fmi unit information*/
-class FmiUnit: public FmiUnitDef {
-  public:
-    std::vector<FmiUnitDef> baseUnits;
-    std::vector<FmiUnitDef> displayUnits;
-    units::precise_unit unitValue;
 };
 
 /**data class matching the definition of an FMI type*/
@@ -215,6 +201,7 @@ class FmiInfo {
     double getReal(const std::string& field) const;
     const VariableInformation& getVariableInfo(const std::string& variableName) const;
     const VariableInformation& getVariableInfo(unsigned int index) const;
+    [[nodiscard]] FmiUnitMapping unitMapping(const FmiVariable& variable) const;
     /** get a set of variables for the specified parameters*/
     FmiVariableSet getReferenceSet(const std::vector<std::string>& variableList) const;
     /** get a variable set with a single member*/

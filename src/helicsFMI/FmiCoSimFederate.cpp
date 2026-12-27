@@ -26,6 +26,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <format>
 #include <fstream>
@@ -140,6 +141,11 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
 {
     timeBias = startTime;
     logLevel = fed.getIntegerProperty(HELICS_PROPERTY_INT_LOG_LEVEL);
+    const auto& model = cs->fmuInformation();
+    inputs.clear();
+    pubs.clear();
+    cs->setInputVariables(std::vector<std::string>{});
+    cs->setOutputVariables(std::vector<std::string>{});
 
     const int icount = fed.getInputCount();
     std::vector<int> input_list_used(input_list.size(), 0);
@@ -163,6 +169,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             if (index < input_list.size()) {
                 cs->addInputVariable(input_list[index]);
                 input_list_used[index] = 1;
+            } else {
+                continue;
             }
         }
         inputs.push_back(inp);
@@ -173,7 +181,7 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& inputInfo = cs->addInputVariable(input);
             if (inputInfo.index >= 0) {
                 auto iType = helicsfmi::getHelicsType(inputInfo.type);
-                inputs.emplace_back(&fed, input, iType);
+                inputs.emplace_back(&fed, input, iType, model.unitMapping(inputInfo).unit);
                 LOG_FED_INTERFACES(std::format("created input {}", inputs.back().getName()));
             } else {
                 fed.logWarningMessage(input + " is not a recognized input");
@@ -204,6 +212,8 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             if (index < output_list.size()) {
                 cs->addOutputVariable(output_list[index]);
                 output_list_used[index] = 1;
+            } else {
+                continue;
             }
         }
         pubs.push_back(pub);
@@ -215,7 +225,7 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
             const auto& outputInfo = cs->addOutputVariable(output);
             if (outputInfo.index >= 0) {
                 auto iType = helicsfmi::getHelicsType(outputInfo.type);
-                pubs.emplace_back(&fed, output, iType);
+                pubs.emplace_back(&fed, output, iType, model.unitMapping(outputInfo).unit);
                 LOG_FED_INTERFACES(std::format("created publication {}", pubs.back().getName()));
             } else {
                 fed.logWarningMessage(output + " is not a recognized output");
@@ -224,7 +234,21 @@ void CoSimFederate::configure(helics::Time step, helics::Time startTime)
         ++outIndex;
     }
 
-    const auto& def = cs->fmuInformation().getExperiment();
+    inputUnits.clear();
+    outputUnits.clear();
+    for (std::size_t index = 0; index < inputs.size(); ++index) {
+        const auto& unit = inputs[index].getUnits();
+        inputUnits.push_back(
+            unit.empty() ? FmiUnitMapping{} :
+                           model.unitMapping(cs->getInput(static_cast<int>(index))).inUnits(unit));
+    }
+    for (std::size_t index = 0; index < pubs.size(); ++index) {
+        const auto& unit = pubs[index].getUnits();
+        outputUnits.push_back(
+            unit.empty() ? FmiUnitMapping{} :
+                           model.unitMapping(cs->getOutput(static_cast<int>(index))).inUnits(unit));
+    }
+    const auto& def = model.getExperiment();
 
     if (step <= helics::timeZero) {
         step = def.stepSize;
@@ -329,12 +353,12 @@ double CoSimFederate::initialize(double stop, std::ofstream& ofile)
     }
     if (!pubs.empty()) {
         for (std::size_t ii = 0; ii < pubs.size(); ++ii) {
-            helicsfmi::publishOutput(pubs[ii], cs.get(), ii);
+            helicsfmi::publishOutput(pubs[ii], cs.get(), ii, false, outputUnits[ii]);
         }
     }
     if (!inputs.empty()) {
         for (std::size_t ii = 0; ii < inputs.size(); ++ii) {
-            helicsfmi::setDefault(inputs[ii], cs.get(), ii);
+            helicsfmi::setDefault(inputs[ii], cs.get(), ii, inputUnits[ii]);
         }
     }
     LOG_FED_TIMING("initializing");
@@ -359,14 +383,22 @@ void CoSimFederate::logMessage(int helicsLogLevel, std::string_view message)
     fed.logMessage(helicsLogLevel, message);
 }
 
-void CoSimFederate::run(helics::Time stop)
+bool CoSimFederate::run(helics::Time stop)
 {
     try {
         runSimulation(stop);
+        return true;
     }
     catch (const std::exception& error) {
-        fed.localError(56, error.what());
-        fed.finalize();
+        try {
+            fed.localError(56, error.what());
+            fed.finalize();
+        }
+        catch (...) {
+            static_cast<void>(
+                std::fputs("Failed to finalize FMI 2 federate after error\n", stderr));
+        }
+        return false;
     }
 }
 
@@ -384,7 +416,8 @@ void CoSimFederate::runSimulation(helics::Time stop)
     if (result == helics::IterationResult::ITERATING) {
         if (!inputs.empty()) {
             for (std::size_t ii = 0; ii < inputs.size(); ++ii) {
-                helicsfmi::grabInput(inputs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA);
+                helicsfmi::grabInput(
+                    inputs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA, inputUnits[ii]);
             }
         }
         fed.enterExecutingMode();
@@ -420,13 +453,15 @@ void CoSimFederate::runSimulation(helics::Time stop)
         if (!pubs.empty()) {
             // get the values to publish
             for (std::size_t ii = 0; ii < pubs.size(); ++ii) {
-                helicsfmi::publishOutput(pubs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA);
+                helicsfmi::publishOutput(
+                    pubs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA, outputUnits[ii]);
             }
         }
-        if (!inputs.empty()) {
-            // load the inputs
+        if (currentTime < stop && !inputs.empty()) {
+            // Load the inputs for the next communication step.
             for (std::size_t ii = 0; ii < inputs.size(); ++ii) {
-                helicsfmi::grabInput(inputs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA);
+                helicsfmi::grabInput(
+                    inputs[ii], cs.get(), ii, logLevel >= HELICS_LOG_LEVEL_DATA, inputUnits[ii]);
             }
         }
         /* if (captureOutput) {
@@ -438,6 +473,7 @@ void CoSimFederate::runSimulation(helics::Time stop)
          }
          */
     }
+    cs->setMode(FmuMode::TERMINATED);
     fed.finalize();
 }
 }  // namespace helicsfmi

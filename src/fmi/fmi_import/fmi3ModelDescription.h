@@ -7,6 +7,8 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #pragma once
 
+#include "fmiUnits.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -40,6 +42,7 @@ struct Variable {
     std::optional<std::string> start;
     std::optional<std::uint32_t> derivative;
     std::vector<Dimension> dimensions;
+    FmiUnitMapping units;
 };
 
 struct StructureEntry {
@@ -58,6 +61,7 @@ class ModelDescription {
     const std::string& error() const { return lastError; }
     const InterfaceInfo* interfaceInfo(InterfaceType type) const;
     const Variable* findVariable(const std::string& name) const;
+    [[nodiscard]] FmiUnitMapping timeMapping() const;
 
     std::string modelName;
     std::string instantiationToken;

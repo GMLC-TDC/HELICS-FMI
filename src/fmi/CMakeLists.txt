@@ -11,6 +11,7 @@
 set(fmiImport_sources
     fmi_import/fmiImport.cpp
     fmi_import/fmiInfo.cpp
+    fmi_import/fmiUnits.cpp
     fmi_import/fmi3Binary.cpp
     fmi_import/fmi3CoSimulation.cpp
     fmi_import/fmi3ModelExchange.cpp
@@ -26,6 +27,7 @@ set(fmiImport_sources
 
 set(fmiImport_headers
     fmi_import/fmiInfo.h
+    fmi_import/fmiUnits.h
     fmi_import/fmiImport.h
     fmi_import/fmiObjects.h
     fmi_import/fmi3Binary.h

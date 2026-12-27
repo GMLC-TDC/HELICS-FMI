@@ -47,6 +47,37 @@ TEST(fmi2Capabilities, keepsInterfaceFlagsSeparate)
     EXPECT_TRUE(info.checkFlag(canGetAndSetFMUstate));
 }
 
+TEST(fmi2Metadata, preservesInheritedTemperatureUnitWithNominalAndDisplayUnits)
+{
+    const TemporaryFmuDirectory directory;
+    const auto file = directory.path() / "modelDescription.xml";
+    std::ofstream(file) << R"(<fmiModelDescription fmiVersion="2.0" modelName="M" guid="g">
+      <CoSimulation modelIdentifier="M"/>
+      <UnitDefinitions>
+        <Unit name="customTemperature"><BaseUnit K="1" offset="273.15"/>
+          <DisplayUnit name="unusedDisplay"/>
+        </Unit>
+      </UnitDefinitions>
+      <TypeDefinitions><SimpleType name="Temp"><Real unit="customTemperature" nominal="300"
+         relativeQuantity="true" displayUnit="unusedDisplay"/></SimpleType></TypeDefinitions>
+      <ModelVariables>
+        <ScalarVariable name="delta" valueReference="1"><Real declaredType="Temp"/></ScalarVariable>
+        <ScalarVariable name="absolute" valueReference="2">
+           <Real declaredType="Temp" relativeQuantity="false"/>
+        </ScalarVariable>
+      </ModelVariables><ModelStructure/>
+    </fmiModelDescription>)";
+    FmiInfo info;
+    ASSERT_EQ(info.loadFile(file.string()), 0);
+    const auto delta = info.unitMapping(info.getVariableInfo("delta"));
+    const auto absolute = info.unitMapping(info.getVariableInfo("absolute"));
+    EXPECT_EQ(delta.unit, "K");
+    EXPECT_EQ(absolute.unit, "K");
+    EXPECT_DOUBLE_EQ(delta.toInterface(10.0), 10.0);
+    EXPECT_DOUBLE_EQ(absolute.toInterface(10.0), 283.15);
+    EXPECT_NEAR(absolute.toModel(283.15), 10.0, 1e-12);
+}
+
 TEST(fmi2Binary, rejectsPathTraversalInModelIdentifier)
 {
     const TemporaryFmuDirectory directory;
@@ -109,13 +140,55 @@ TEST(fmi2State, restoresAndKeepsInstanceAlive)
     saved = Fmi2SavedState{};
 }
 
+TEST(fmiArchive, separatesSameNamedArchivesAndRetainsLiveResources)
+{
+    const TemporaryFmuDirectory directory;
+    const auto firstArchive = directory.path() / "first" / "model.fmu";
+    const auto secondArchive = directory.path() / "second" / "model.fmu";
+    std::filesystem::create_directories(firstArchive.parent_path());
+    std::filesystem::create_directories(secondArchive.parent_path());
+    std::filesystem::copy_file(std::filesystem::path(FMI_REFERENCE_DIR) / "Resource.fmu",
+                               firstArchive);
+    std::filesystem::copy_file(std::filesystem::path(FMI_REFERENCE_DIR) / "Feedthrough.fmu",
+                               secondArchive);
+    // This unrelated description used to take precedence over both archives.
+    std::ofstream(directory.path() / "modelDescription.xml") << "<unrelated/>";
+
+    std::unique_ptr<fmi2CoSimObject> resource;
+    std::filesystem::path resourceDirectory;
+    {
+        FmiLibrary library;
+        library.deleteFMUdirectory();
+        ASSERT_TRUE(library.loadFMU(firstArchive.string(), directory.path().string()));
+        resourceDirectory = library.getExtractionDirectory();
+        resource = library.createCoSimulationObject("resource");
+        ASSERT_TRUE(resource);
+        ASSERT_TRUE(library.loadFMU(secondArchive.string(), directory.path().string()));
+        EXPECT_NE(resourceDirectory, library.getExtractionDirectory());
+        EXPECT_EQ(library.getInfo()->getString("modelName"), "Feedthrough");
+    }
+    EXPECT_TRUE(std::filesystem::exists(resourceDirectory / "resources" / "y.txt"));
+    resource.reset();
+    EXPECT_FALSE(std::filesystem::exists(resourceDirectory));
+    EXPECT_TRUE(std::filesystem::exists(directory.path() / "modelDescription.xml"));
+}
+
 TEST(fmi3State, restoresAndKeepsInstanceAlive)
 {
     const TemporaryFmuDirectory directory;
-    const auto archive = std::filesystem::path(FMI3_REFERENCE_DIR) / "Feedthrough.fmu";
-    ASSERT_EQ(utilities::unzip(archive.string(), directory.path().string()), 0);
-    auto object = std::make_unique<fmi3::CoSimulation>(directory.path(), "state");
-    auto other = std::make_unique<fmi3::CoSimulation>(directory.path(), "other");
+    std::filesystem::path extraction;
+    std::unique_ptr<fmi3::CoSimulation> object;
+    std::unique_ptr<fmi3::CoSimulation> other;
+    {
+        FmiLibrary library;
+        library.deleteFMUdirectory();
+        EXPECT_FALSE(
+            library.loadFMU(FMI3_REFERENCE_DIR "Feedthrough.fmu", directory.path().string()));
+        ASSERT_EQ(library.getErrorCode(), FmiInfo::unsupportedVersion);
+        extraction = library.getExtractionDirectory();
+        object = std::make_unique<fmi3::CoSimulation>(library.shareExtractionDirectory(), "state");
+        other = std::make_unique<fmi3::CoSimulation>(library.shareExtractionDirectory(), "other");
+    }
     object->enterInitialization(0.0, 1.0);
     object->exitInitialization();
     object->setFromString("Float64_continuous_input", "1");
@@ -134,7 +207,9 @@ TEST(fmi3State, restoresAndKeepsInstanceAlive)
     object->step(0.1, 0.1);
     object.reset();
     other.reset();
+    EXPECT_TRUE(std::filesystem::exists(extraction / "modelDescription.xml"));
     saved = fmi3::SavedState{};
+    EXPECT_FALSE(std::filesystem::exists(extraction));
 }
 
 TEST(fmi3State, rejectsUnadvertisedStateSupport)

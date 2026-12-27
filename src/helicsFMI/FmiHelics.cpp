@@ -7,9 +7,23 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "FmiHelics.hpp"
 
+#include "fmi/fmi_import/fmi3ValueAccess.h"
+#include "fmi/fmi_import/fmiEnumDefinitions.h"
+#include "fmi/fmi_import/fmiObjects.h"
+#include "fmi/fmi_import/fmiUnits.h"
+#include "fmi2TypesPlatform.h"
+#include "helics/application_api/Inputs.hpp"
+#include "helics/application_api/Publications.hpp"
+#include "helics/application_api/helicsTypes.hpp"
+#include "helics/helics_enums.h"
+
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <variant>
 
 namespace helicsfmi {
 std::string_view getHelicsTypeString(fmi_variable_type type)
@@ -48,7 +62,19 @@ helics::DataType getHelicsType(fmi_variable_type type)
     }
 }
 
-void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t index, bool logValues)
+fmi3::Value toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units)
+{
+    if (auto* real = std::get_if<double>(&value)) {
+        *real = units.toInterface(*real);
+    }
+    return value;
+}
+
+void publishOutput(helics::Publication& pub,
+                   fmi2Object* fmiObj,
+                   std::size_t index,
+                   bool logValues,
+                   const FmiUnitMapping& units)
 {
     const auto& var = fmiObj->getOutput(static_cast<int>(index));
     switch (var.type) {
@@ -69,7 +95,7 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
         } break;
         case fmi_variable_type::real:
         case fmi_variable_type::numeric: {
-            auto val = fmiObj->get<double>(var);
+            auto val = units.toInterface(fmiObj->get<double>(var));
             pub.publish(val);
             if (logValues) {
                 fmiObj->logMessage("data", std::format("publishing {} to {}", val, pub.getName()));
@@ -86,7 +112,11 @@ void publishOutput(helics::Publication& pub, fmi2Object* fmiObj, std::size_t ind
     }
 }
 
-void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool logValues)
+void grabInput(helics::Input& inp,
+               fmi2Object* fmiObj,
+               std::size_t index,
+               bool logValues,
+               const FmiUnitMapping& units)
 {
     if (!inp.isUpdated()) {
         return;
@@ -110,7 +140,7 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
         } break;
         case fmi_variable_type::real:
         case fmi_variable_type::numeric: {
-            auto val = inp.getValue<fmi2Real>();
+            auto val = units.toModel(inp.getValue<fmi2Real>());
             fmiObj->set(var, val);
             if (logValues) {
                 fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
@@ -127,7 +157,10 @@ void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool l
     }
 }
 
-void setDefault(helics::Input& inp, fmi2Object* fmiObj, std::size_t index)
+void setDefault(helics::Input& inp,
+                fmi2Object* fmiObj,
+                std::size_t index,
+                const FmiUnitMapping& units)
 {
     const auto& var = fmiObj->getInput(static_cast<int>(index));
     switch (var.type) {
@@ -142,7 +175,7 @@ void setDefault(helics::Input& inp, fmi2Object* fmiObj, std::size_t index)
         } break;
         case fmi_variable_type::real:
         case fmi_variable_type::numeric: {
-            auto val = fmiObj->get<double>(var);
+            auto val = units.toInterface(fmiObj->get<double>(var));
             inp.setDefault(val);
         } break;
         case fmi_variable_type::string:

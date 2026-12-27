@@ -32,6 +32,7 @@ namespace {
 }  // namespace
 
 struct CoSimulation::Runtime {
+    std::shared_ptr<const std::filesystem::path> directory;
     Binary binary;
     fmi3Instance instance{nullptr};
     Logger logCallback;
@@ -50,8 +51,18 @@ struct CoSimulation::Runtime {
 };
 
 CoSimulation::CoSimulation(const std::filesystem::path& directory, const std::string& instanceName):
-    runtime(std::make_shared<Runtime>())
+    CoSimulation(std::make_shared<const std::filesystem::path>(directory), instanceName)
 {
+}
+
+CoSimulation::CoSimulation(std::shared_ptr<const std::filesystem::path> directoryHandle,
+                           const std::string& instanceName): runtime(std::make_shared<Runtime>())
+{
+    if (!directoryHandle) {
+        throw std::invalid_argument("Missing FMI 3 co-simulation extraction directory");
+    }
+    runtime->directory = std::move(directoryHandle);
+    const auto& directory = *runtime->directory;
     if (!model.load(directory / "modelDescription.xml")) {
         throw std::runtime_error(model.error());
     }

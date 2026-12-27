@@ -33,6 +33,8 @@ class ModelExchange {
   public:
     using Logger = std::function<void(fmi3Status, std::string_view, std::string_view)>;
     ModelExchange(const std::filesystem::path& directory, const std::string& instanceName);
+    ModelExchange(std::shared_ptr<const std::filesystem::path> directory,
+                  const std::string& instanceName);
     ~ModelExchange();
     ModelExchange(const ModelExchange&) = delete;
     ModelExchange& operator=(const ModelExchange&) = delete;
@@ -67,6 +69,7 @@ class ModelExchange {
                            fmi3String category,
                            fmi3String message) noexcept;
 
+    std::shared_ptr<const std::filesystem::path> extraction;
     ModelDescription model;
     Binary binary;
     struct Functions;

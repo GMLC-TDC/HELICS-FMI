@@ -11,6 +11,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi/fmi_import/fmi3ModelExchange.h"
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "fmi/fmi_import/fmiUnits.h"
 #include "helics/application_api/Inputs.hpp"
 #include "helics/application_api/Publications.hpp"
 #include "helics/application_api/ValueFederate.hpp"
@@ -165,6 +166,9 @@ class FmiModelExchangeFederate: public griddyn::SolvableObject {
         helics::timeZero};  //!< the starting time for the FMU with a bias shift from 0
     std::vector<helics::Publication> pubs;  //!< known publications
     std::vector<helics::Input> inputs;  //!< known subscriptions
+    std::vector<FmiUnitMapping> inputUnits;
+    std::vector<FmiUnitMapping> outputUnits;
+    FmiUnitMapping timeUnits;
     bool configured{false};
     int logLevel{HELICS_LOG_LEVEL_SUMMARY};
 };

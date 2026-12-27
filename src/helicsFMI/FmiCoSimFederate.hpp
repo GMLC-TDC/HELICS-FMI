@@ -9,6 +9,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "fmi/fmi_import/fmiUnits.h"
 #include "helics/application_api/Inputs.hpp"
 #include "helics/application_api/Publications.hpp"
 #include "helics/application_api/ValueFederate.hpp"
@@ -33,6 +34,8 @@ class CoSimFederate {
     std::vector<std::string> connections;
     std::vector<helics::Publication> pubs;  //!< known publications
     std::vector<helics::Input> inputs;  //!< known inputs
+    std::vector<FmiUnitMapping> inputUnits;
+    std::vector<FmiUnitMapping> outputUnits;
     helics::Time stepTime{helics::timeEpsilon};  //!< the step time for the Federate
     helics::Time timeBias{helics::timeZero};  //!< time shift for the federate
     std::string outputCaptureFile;
@@ -86,7 +89,7 @@ class CoSimFederate {
     /** set flags on the object or federate*/
     bool setFlag(const std::string& flag, bool val);
     /** run the cosimulation*/
-    void run(helics::Time stop);
+    bool run(helics::Time stop);
     /** get the underlying HELICS federate*/
     helics::ValueFederate* operator->() { return &fed; }
 
