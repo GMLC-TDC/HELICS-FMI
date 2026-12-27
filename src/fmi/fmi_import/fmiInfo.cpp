@@ -9,16 +9,15 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi/fmi_import/fmiEnumDefinitions.h"
 #include "fmi2TypesPlatform.h"
+#include "fmiUnits.h"
 #include "formatInterpreters/XmlReaderElement.h"
 #include "formatInterpreters/readerElement.h"
 #include "gmlc/utilities/stringConversion.h"
 #include "gmlc/utilities/stringOps.h"
-#include "units/unit_definitions.hpp"
-#include "units/units.hpp"
-#include "units/units_decl.hpp"
 #include "utilities/MatrixData.hpp"
 #include "utilities/indexTypes.hpp"
 
+#include <algorithm>
 #include <bitset>
 #include <cstddef>
 #include <map>
@@ -36,6 +35,20 @@ FmiInfo::FmiInfo() {}
 FmiInfo::FmiInfo(const std::string& fileName)
 {
     loadFile(fileName);
+}
+
+FmiUnitMapping FmiInfo::unitMapping(const FmiVariable& variable) const
+{
+    if (variable.type != +fmi_variable_type::real || variable.index < 0) {
+        return {};
+    }
+    const auto& info = getVariableInfo(static_cast<unsigned int>(variable.index));
+    const auto type = std::ranges::find(types, info.declType, &FmiTypeDefinition::name);
+    const bool hasType = type != types.end() && type->type == +fmi_variable_type::real;
+    const auto& name = info.unit.empty() && hasType ? type->unit : info.unit;
+    return resolveFmiUnit(name,
+                          info.relativeQuantity.value_or(hasType && type->relativeQuantity),
+                          units);
 }
 
 int FmiInfo::loadFile(const std::string& fileName)
@@ -424,17 +437,9 @@ void FmiInfo::loadUnitInformation(std::shared_ptr<ReaderElement>& reader)
 namespace {
 void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
 {
-    static std::map<std::string_view, units::precise_unit> baseUnitMap{{"m", units::precise::m},
-                                                                       {"s", units::precise::s},
-                                                                       {"kg", units::precise::kg},
-                                                                       {"mol", units::precise::mol},
-                                                                       {"rad", units::precise::rad},
-                                                                       {"cd", units::precise::cd},
-                                                                       {"K",
-                                                                        units::precise::candela},
-                                                                       {"A", units::precise::A}};
     unitInfo.name = reader->getAttributeText("name");
     if (reader->hasElement("BaseUnit")) {
+        unitInfo.hasBaseUnit = true;
         reader->moveToFirstChild("BaseUnit");
         auto att = reader->getFirstAttribute();
         while (att.isValid()) {
@@ -448,6 +453,7 @@ void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
             att = reader->getNextAttribute();
         }
         reader->moveToParent();
+        unitInfo.buildBaseUnit();
     }
 
     if (reader->hasElement("DisplayUnit")) {
@@ -455,22 +461,17 @@ void loadUnitInfo(std::shared_ptr<ReaderElement>& reader, FmiUnit& unitInfo)
         while (reader->isValid()) {
             FmiUnitDef Dunit;
             Dunit.name = reader->getAttributeText("name");
-            Dunit.factor = reader->getAttributeValue("factor");
-            Dunit.offset = reader->getAttributeValue("offset");
+            if (reader->hasAttribute("factor")) {
+                Dunit.factor = reader->getAttributeValue("factor");
+            }
+            if (reader->hasAttribute("offset")) {
+                Dunit.offset = reader->getAttributeValue("offset");
+            }
             unitInfo.displayUnits.push_back(Dunit);
             reader->moveToNextSibling("DisplayUnit");
         }
         reader->moveToParent();
     }
-    [[maybe_unused]] auto def = units::unit_from_string(unitInfo.name);
-    units::precise_unit build = units::precise::one;
-    for (const auto& udef : unitInfo.baseUnits) {
-        auto fnd = baseUnitMap.find(udef.name);
-        if (fnd != baseUnitMap.end()) {
-            build = build * fnd->second.pow(static_cast<int>(udef.factor));
-        }
-    }
-    build = units::precise_unit(unitInfo.factor, build);
 }
 
 void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typeInfo);
@@ -539,7 +540,7 @@ void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typ
                 typeInfo.displayUnit = att.getText();
 
             } else if (att.getName() == "relativeQuantity") {
-                typeInfo.relativeQuantity = att.getValue() != 0;
+                typeInfo.relativeQuantity = att.getText() == "true" || att.getText() == "1";
 
             } else if (att.getName() == "min") {
                 typeInfo.min = att.getValue();
@@ -548,7 +549,7 @@ void loadTypeInfo(std::shared_ptr<ReaderElement>& reader, FmiTypeDefinition& typ
                 typeInfo.max = att.getValue();
 
             } else if (att.getName() == "nominal") {
-                typeInfo.unit = att.getValue();
+                typeInfo.nominal = att.getValue();
 
             } else if (att.getName() == "unbounded") {
                 typeInfo.unbounded = att.getValue() != 0;
@@ -683,6 +684,10 @@ void loadVariableInfo(std::shared_ptr<ReaderElement>& reader, VariableInformatio
                 vInfo.declType = att.getText();
             } else if (att.getName() == "unit") {
                 vInfo.unit = att.getText();
+            } else if (att.getName() == "displayUnit") {
+                vInfo.displayUnit = att.getText();
+            } else if (att.getName() == "relativeQuantity") {
+                vInfo.relativeQuantity = att.getText() == "true" || att.getText() == "1";
             } else if (att.getName() == "start") {
                 vInfo.start = att.getValue();
             } else if (att.getName() == "derivative") {

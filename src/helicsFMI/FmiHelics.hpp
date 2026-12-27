@@ -7,8 +7,10 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #pragma once
 
+#include "fmi/fmi_import/fmi3ValueAccess.h"
 #include "fmi/fmi_import/fmiImport.h"
 #include "fmi/fmi_import/fmiObjects.h"
+#include "fmi/fmi_import/fmiUnits.h"
 #include "helics/application_api/HelicsPrimaryTypes.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 
@@ -46,11 +48,21 @@ helics::DataType getHelicsType(fmi_variable_type type);
 void publishOutput(helics::Publication& pub,
                    fmi2Object* fmiObj,
                    std::size_t index,
-                   bool logValues = false);
+                   bool logValues = false,
+                   const FmiUnitMapping& units = {});
 /** direct helics input data to an input*/
-void grabInput(helics::Input& inp, fmi2Object* fmiObj, std::size_t index, bool logValues = false);
+void grabInput(helics::Input& inp,
+               fmi2Object* fmiObj,
+               std::size_t index,
+               bool logValues = false,
+               const FmiUnitMapping& units = {});
 /** set the default values of a fmi input to be the helics default so there isn't value problems*/
-void setDefault(helics::Input& inp, fmi2Object* fmiObj, std::size_t index);
+void setDefault(helics::Input& inp,
+                fmi2Object* fmiObj,
+                std::size_t index,
+                const FmiUnitMapping& units = {});
+
+fmi3::Value toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units);
 
 /** generate a helics log level from an FMI category description*/
 int fmiCategory2HelicsLogLevel(std::string_view category);

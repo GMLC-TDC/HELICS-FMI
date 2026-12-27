@@ -190,6 +190,31 @@ TEST(runnerTests, fmi3CoSimulation)
     EXPECT_EQ(runner.close(), 0);
 }
 
+TEST(runnerTests, fmi2VariableStepStopsBetweenCommunicationPoints)
+{
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse(
+                  std::string("--autobroker --coretype=inproc --step=0.1s --stoptime=0.15s ") +
+                  bballFile),
+              0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), 0);
+    EXPECT_EQ(runner.close(), 0);
+}
+
+TEST(runnerTests, fmi2TimeGrantFailureReturnsError)
+{
+    FmiRunner runner;
+    ASSERT_EQ(runner.parse(std::string("--autobroker --coretype=inproc --period=0.1s ") +
+                           "--step=0.1s --stoptime=0.15s " + bballFile),
+              0);
+    ASSERT_EQ(runner.load(), 0);
+    ASSERT_EQ(runner.initialize(), 0);
+    EXPECT_EQ(runner.run(), FmiRunner::FMU_ERROR);
+    EXPECT_EQ(runner.close(), 0);
+}
+
 TEST(runnerTests, fmi3StepFailureReturnsError)
 {
     FmiRunner runner;

@@ -82,6 +82,7 @@ class fmiCommonFunctions {
     // Keep the callback table and its environment alive for every instance.
     std::shared_ptr<fmi2CallbackFunctions> callbacks;
     std::shared_ptr<FmiLogger> logger;
+    std::shared_ptr<const std::filesystem::path> extraction;
     std::shared_ptr<boost::dll::shared_library> lib;
 
     fmiCommonFunctions() = default;
@@ -215,13 +216,14 @@ class FmiLibrary {
     std::unique_ptr<fmi2CoSimObject> createCoSimulationObject(const std::string& name);
     std::string getTypes() const;
     std::string getVersion() const;
-    /** remove the FMU extraction directory on close*/
-    void deleteFMUdirectory(bool deleteDir = true) { deleteDirectory = deleteDir; }
+    /** Remove owned archive files after the loader and the last instance release them. */
+    void deleteFMUdirectory(bool deleteDir = true);
     /** get the current status of the delete Directory modifier*/
     bool getDeleteFMUDirectory() const { return deleteDirectory; }
     /** get the latest error code*/
     int getErrorCode() const { return errorCode; }
     const std::filesystem::path& getExtractionDirectory() const { return extractDirectory; }
+    std::shared_ptr<const std::filesystem::path> shareExtractionDirectory() const;
 
     static constexpr int invalidCount{-1};
     void logMessage(std::string_view message) const;
@@ -230,7 +232,6 @@ class FmiLibrary {
 
   private:  // private functions
     bool loadInformation();
-    int extract();
 
     std::filesystem::path findSoPath(fmu_type type = fmu_type::unknown);
 
@@ -238,7 +239,8 @@ class FmiLibrary {
 
   private:  // private Variables
     std::filesystem::path extractDirectory;  //!< the path to the extracted directory
-    std::filesystem::path fmuName;  //!< the path to the FMU file itself
+    struct Extraction;
+    std::shared_ptr<Extraction> extraction;
     std::filesystem::path resourceDir;  //!< the path to the resource Directory
 
     bool xmlLoaded = false;  //!< flag indicating that the FMU information has been loaded
@@ -255,7 +257,6 @@ class FmiLibrary {
     int errorCode{0};  //!< code indicating error source
     bool deleteDirectory{
         false};  //!< indicator that on close the fmiInfoshould delete the directory
-    bool extracted{false};  //!< set to true if the FMU was extracted
     std::shared_ptr<boost::dll::shared_library> lib;
     std::shared_ptr<fmi2CallbackFunctions> callbacks;
     fmiBaseFunctions baseFunctions;

@@ -91,8 +91,18 @@ struct ModelExchange::Functions {
     fmi3CompletedIntegratorStepTYPE* completedStep;
 };
 
-ModelExchange::ModelExchange(const std::filesystem::path& directory, const std::string& name)
+ModelExchange::ModelExchange(const std::filesystem::path& directory, const std::string& name):
+    ModelExchange(std::make_shared<const std::filesystem::path>(directory), name)
 {
+}
+
+ModelExchange::ModelExchange(std::shared_ptr<const std::filesystem::path> directoryHandle,
+                             const std::string& name): extraction(std::move(directoryHandle))
+{
+    if (!extraction) {
+        throw std::invalid_argument("Missing FMI 3 model exchange extraction directory");
+    }
+    const auto& directory = *extraction;
     if (!model.load(directory / "modelDescription.xml")) {
         throw std::runtime_error(model.error());
     }

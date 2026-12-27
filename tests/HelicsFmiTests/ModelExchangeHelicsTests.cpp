@@ -54,7 +54,7 @@ void checkModelExchange(bool fmi3, const std::string& model)
     federate->configure(0.1);
     info.coreInitString.clear();
     helics::ValueFederate peer("peer", info);
-    auto& first = peer.registerSubscription(ball ? "model/h" : "model/counter");
+    auto& first = peer.registerSubscription(ball ? "model/h" : "model/counter", ball ? "cm" : "");
     first.setDefault(-100.0);
     helics::Input* second = nullptr;
     if (ball) {
@@ -71,7 +71,7 @@ void checkModelExchange(bool fmi3, const std::string& model)
         }
     }
     if (ball) {
-        EXPECT_NEAR(first.getValue<double>(), 0.139, 0.01);
+        EXPECT_NEAR(first.getValue<double>(), 13.9, 1.0);
         EXPECT_NEAR(second->getValue<double>(), 2.624, 0.02);
     } else {
         EXPECT_DOUBLE_EQ(first.getValue<double>(), 2.0);

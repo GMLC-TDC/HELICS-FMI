@@ -51,6 +51,8 @@ class CoSimulation {
   public:
     using Logger = std::function<void(fmi3Status, std::string_view, std::string_view)>;
     CoSimulation(const std::filesystem::path& directory, const std::string& instanceName);
+    CoSimulation(std::shared_ptr<const std::filesystem::path> directory,
+                 const std::string& instanceName);
     ~CoSimulation();
     CoSimulation(const CoSimulation&) = delete;
     CoSimulation& operator=(const CoSimulation&) = delete;

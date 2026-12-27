@@ -28,6 +28,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 using path = std::filesystem::path;
@@ -209,26 +210,42 @@ FmiLibrary::FmiLibrary(const std::string& fmuPath): FmiLibrary()
 
 FmiLibrary::FmiLibrary(const std::string& fmuPath, const std::string& extractPath): FmiLibrary()
 {
-    extractDirectory = extractPath;
-    fmuName = fmuPath;
-    if (!exists(extractDirectory)) {
-        create_directories(extractDirectory);
-    }
-    loadInformation();
+    loadFMU(fmuPath, extractPath);
 }
 
-FmiLibrary::~FmiLibrary()
-{
-    try {
-        close();
-        if (deleteDirectory && extracted) {
-            std::filesystem::remove_all(extractDirectory);
+struct FmiLibrary::Extraction {
+    std::filesystem::path directory;
+    bool removeOnRelease{false};
+
+    ~Extraction()
+    {
+        if (removeOnRelease) {
+            std::error_code error;
+            std::filesystem::remove_all(directory, error);
+            if (error) {
+                static_cast<void>(
+                    std::fputs("Unable to clean up FMU extraction directory\n", stderr));
+            }
         }
     }
-    catch (...) {
-        // Destruction must not propagate cleanup failures.
-        static_cast<void>(std::fputs("Unable to clean up FMU library\n", stderr));
+};
+
+FmiLibrary::~FmiLibrary() = default;
+
+void FmiLibrary::deleteFMUdirectory(bool deleteDir)
+{
+    deleteDirectory = deleteDir;
+    if (extraction) {
+        extraction->removeOnRelease = deleteDir;
     }
+}
+
+std::shared_ptr<const std::filesystem::path> FmiLibrary::shareExtractionDirectory() const
+{
+    if (extraction) {
+        return {extraction, &extraction->directory};
+    }
+    return std::make_shared<const std::filesystem::path>(extractDirectory);
 }
 
 void FmiLibrary::close()
@@ -266,39 +283,81 @@ bool FmiLibrary::isSoLoaded(fmu_type type) const
 
 bool FmiLibrary::loadFMU(const std::string& fmuPath)
 {
-    const path ipath(fmuPath);
-    if (is_directory(ipath)) {
-        extractDirectory = ipath;
-    } else {
-        fmuName = ipath;
-        auto status = std::filesystem::status(fmuName.parent_path());
-
-        // Check if the directory is read-only
-        if ((status.permissions() & std::filesystem::perms::all) == std::filesystem::perms::none) {
-            if (!std::filesystem::exists(fmuName.parent_path() / fmuName.stem())) {
-                // if we are in a read only directory and the path doesn't exist then extract to
-                // temp directory
-                extractDirectory = std::filesystem::temp_directory_path() / fmuName.stem();
-            }
-        } else {
-            extractDirectory = fmuName.parent_path() / fmuName.stem();
-        }
-    }
-    return loadInformation();
+    return loadFMU(fmuPath, {});
 }
 
 bool FmiLibrary::loadFMU(const std::string& fmuPath, const std::string& extractLoc)
 {
-    if (extractLoc.empty()) {
-        return loadFMU(fmuPath);
+    close();
+    extraction.reset();
+    extractDirectory.clear();
+    resourceDir.clear();
+    xmlLoaded = false;
+    information = std::make_shared<FmiInfo>();
+    errorCode = 0;
+    std::error_code error;
+    const auto source = std::filesystem::absolute(path(fmuPath), error);
+    if (!error && std::filesystem::is_directory(source, error)) {
+        extractDirectory = source;
+        return loadInformation();
     }
-    extractDirectory = extractLoc;
-    fmuName = fmuPath;
-    auto xmlfile = extractDirectory / "modelDescription.xml";
-    if (!exists(xmlfile)) {
-        extractDirectory = extractDirectory / fmuName.stem();
+    if (error || !std::filesystem::is_regular_file(source, error)) {
+        errorCode = FmiInfo::invalidDescription;
+        logMessage("FMU archive does not exist: " + fmuPath);
+        return false;
     }
 
+    const auto reserve = [&](const path& root) -> path {
+        for (int suffix = 0; suffix < 1000; ++suffix) {
+            auto leaf = source.stem();
+            if (suffix != 0) {
+                leaf += "." + std::to_string(suffix);
+            }
+            const auto candidate = root / leaf;
+            error.clear();
+            if (std::filesystem::create_directory(candidate, error)) {
+                return candidate;
+            }
+            if (error && error != std::errc::file_exists) {
+                break;
+            }
+        }
+        return {};
+    };
+    // Never adopt an existing directory for an archive. It may belong to a
+    // different model, an older revision of this archive, or a live instance.
+    auto owned = std::make_shared<Extraction>();
+    if (extractLoc.empty()) {
+        owned->directory = reserve(source.parent_path());
+        if (owned->directory.empty()) {
+            const auto temporary = std::filesystem::temp_directory_path(error);
+            if (!error) {
+                owned->directory = reserve(temporary);
+            }
+        }
+    } else {
+        const auto root = std::filesystem::absolute(path(extractLoc), error);
+        if (!error) {
+            std::filesystem::create_directories(root, error);
+        }
+        if (!error) {
+            owned->directory = reserve(root);
+        }
+    }
+    if (owned->directory.empty()) {
+        errorCode = FmiInfo::invalidDescription;
+        logMessage("Unable to create extraction directory for " + fmuPath);
+        return false;
+    }
+
+    owned->removeOnRelease = true;
+    errorCode = utilities::unzip(source.string(), owned->directory.string());
+    if (errorCode != 0) {
+        return false;
+    }
+    owned->removeOnRelease = deleteDirectory;
+    extractDirectory = owned->directory;
+    extraction = std::move(owned);
     return loadInformation();
 }
 
@@ -321,17 +380,7 @@ int FmiLibrary::getCounts(fmiVariableType countType) const
 
 bool FmiLibrary::loadInformation()
 {
-    close();
-    xmlLoaded = false;
-    errorCode = 0;
-    information = std::make_shared<FmiInfo>();
-    auto xmlfile = extractDirectory / "modelDescription.xml";
-    if (!exists(xmlfile)) {
-        auto res = extract();
-        if (res != 0) {
-            return false;
-        }
-    }
+    const auto xmlfile = extractDirectory / "modelDescription.xml";
     const int res = information->loadFile(xmlfile.string());
     if (res != 0) {
         errorCode = res;
@@ -373,16 +422,6 @@ std::string FmiLibrary::getVersion() const
         return {baseFunctions.fmi2GetVersion()};
     }
     return "";
-}
-
-int FmiLibrary::extract()
-{
-    const int ret = utilities::unzip(fmuName.string(), extractDirectory.string());
-    if (ret != 0) {
-        errorCode = ret;
-    }
-    extracted = true;
-    return ret;
 }
 
 std::unique_ptr<fmi2ModelExchangeObject>
@@ -477,6 +516,7 @@ void FmiLibrary::loadSharedLibrary(fmu_type type)
                                                  checkFlag(canGetAndSetFMUstate, type),
                                                  checkFlag(canSerializeFMUstate, type),
                                                  checkFlag(providesDirectionalDerivative, type));
+        commonFunctions->extraction = shareExtractionDirectory();
         if (callbacks) {
             commonFunctions->callbacks = callbacks;
             commonFunctions->logger = logger;
