@@ -97,8 +97,7 @@ class ModelExchangeFixture {
         xml << R"(<fmiModelDescription fmiVersion="3.0" modelName="Fixture" instantiationToken=")"
             << mode
             << R"("><ModelExchange modelIdentifier="fixture" needsCompletedIntegratorStep=")"
-            << (completedStep ? "true" : "false")
-            << R"("/><CoSimulation modelIdentifier="fixture"/>
+            << (completedStep ? "true" : "false") << R"("/><CoSimulation modelIdentifier="fixture"/>
                 <ModelVariables><Float64 name="value" valueReference="1" causality="input"/>
                 <Int16 name="count" valueReference="2" causality="output"/></ModelVariables>
                 <ModelStructure/></fmiModelDescription>)";
