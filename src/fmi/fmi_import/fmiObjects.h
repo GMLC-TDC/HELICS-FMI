@@ -8,6 +8,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "fmiImport.h"
+#include "fmiNumericCast.h"
 
 #include <exception>
 #include <memory>
@@ -85,60 +86,30 @@ class fmi2Object {
     template<typename T>
     T get(const FmiVariable& param) const
     {
-        fmi2Status retval = fmi2Status::fmi2Discard;
         if constexpr (std::is_arithmetic_v<T>) {
-            T ret(0);
             switch (param.type) {
-                case fmi_variable_type::real: {
-                    fmi2Real res;
-                    retval = commonFunctions->fmi2GetReal(comp, &(param.vRef), 1, &res);
-                    ret = static_cast<T>(res);
-                } break;
-                case fmi_variable_type::integer: {
-                    fmi2Integer res;
-                    retval = commonFunctions->fmi2GetInteger(comp, &(param.vRef), 1, &res);
-                    ret = static_cast<T>(res);
-                } break;
-                case fmi_variable_type::boolean: {
-                    fmi2Boolean res;
-                    retval = commonFunctions->fmi2GetBoolean(comp, &(param.vRef), 1, &res);
-                    ret = static_cast<T>(res);
-                } break;
-                case fmi_variable_type::enumeration: {
-                    fmi2Integer res;
-                    retval = commonFunctions->fmi2GetInteger(comp, &(param.vRef), 1, &res);
-                    ret = static_cast<T>(res);
-                } break;
+                case fmi_variable_type::real:
+                    return getScalar<T, fmi2Real>(param, commonFunctions->fmi2GetReal);
+                case fmi_variable_type::integer:
+                case fmi_variable_type::enumeration:
+                    return getScalar<T, fmi2Integer>(param, commonFunctions->fmi2GetInteger);
+                case fmi_variable_type::boolean:
+                    return static_cast<T>(
+                        getScalar<bool, fmi2Boolean>(param, commonFunctions->fmi2GetBoolean));
                 default:
-                    retval = fmi2Status::fmi2Discard;
                     break;
             }
-
-            if (retval != fmi2Status::fmi2OK) {
-                handleNonOKReturnValues(retval);
+        } else if constexpr (std::is_constructible_v<T, fmi2String>) {
+            if (param.type._value == fmi_variable_type::string) {
+                fmi2String result = nullptr;
+                const auto status = commonFunctions->fmi2GetString(comp, &param.vRef, 1, &result);
+                return T{readableStatus(status) && result != nullptr ? result : ""};
             }
-            return ret;
-        } else if constexpr (std::is_constructible<T, fmi2String>::value) {
-            if (param.type._value != fmi_variable_type::string) {
-                handleNonOKReturnValues(fmi2Status::fmi2Discard);
-                return T{""};  // if we get here just return an empty string otherwise we threw an
-                               // exception
-            }
-            fmi2String res = nullptr;
-            retval = commonFunctions->fmi2GetString(comp, &(param.vRef), 1, &res);
-            if (retval != fmi2Status::fmi2OK) {
-                handleNonOKReturnValues(retval);
-            }
-            if (res == nullptr) {
-                return T{""};
-            }
-            return T{res};  // this should copy the actual the string
-        } else {
-            if (retval != fmi2Status::fmi2OK) {
-                handleNonOKReturnValues(retval);
-            }
-            return T{};
+            handleNonOKReturnValues(fmi2Discard);
+            return T{""};
         }
+        handleNonOKReturnValues(fmi2Discard);
+        return T{};
     }
 
     template<typename T>
@@ -165,31 +136,32 @@ class fmi2Object {
     void set(const FmiVariable& param, const std::string& val);
 
     template<typename T>
+        requires std::is_arithmetic_v<T>
     void set(const FmiVariable& param, T val)
     {
-        fmi2Status ret = fmi2Status::fmi2Discard;
+        fmi2Status status = fmi2Discard;
         switch (param.type._value) {
             case fmi_variable_type::real: {
-                fmi2Real val2 = static_cast<fmi2Real>(val);
-                ret = commonFunctions->fmi2SetReal(comp, &(param.vRef), 1, &val2);
+                const auto value = fmi_detail::checkedNumericCast<fmi2Real>(val, "FMI 2 Real");
+                status = commonFunctions->fmi2SetReal(comp, &param.vRef, 1, &value);
             } break;
-            case fmi_variable_type::integer: {
-                fmi2Integer val2 = static_cast<fmi2Integer>(val);
-                ret = commonFunctions->fmi2SetInteger(comp, &(param.vRef), 1, &val2);
+            case fmi_variable_type::integer:
+            case fmi_variable_type::enumeration: {
+                const auto value =
+                    fmi_detail::checkedNumericCast<fmi2Integer>(val, "FMI 2 Integer");
+                status = commonFunctions->fmi2SetInteger(comp, &param.vRef, 1, &value);
             } break;
             case fmi_variable_type::boolean: {
-                fmi2Boolean val2 = static_cast<fmi2Boolean>(val);
-                ret = commonFunctions->fmi2SetBoolean(comp, &(param.vRef), 1, &val2);
-            } break;
-            case fmi_variable_type::enumeration: {
-                fmi2Integer val2 = static_cast<fmi2Integer>(val);
-                ret = commonFunctions->fmi2SetInteger(comp, &(param.vRef), 1, &val2);
+                const auto value = fmi_detail::checkedNumericCast<bool>(val, "FMI 2 Boolean") ?
+                    fmi2True :
+                    fmi2False;
+                status = commonFunctions->fmi2SetBoolean(comp, &param.vRef, 1, &value);
             } break;
             default:
                 break;
         }
-        if (ret != fmi2Status::fmi2OK) {
-            handleNonOKReturnValues(ret);
+        if (status != fmi2OK) {
+            handleNonOKReturnValues(status);
         }
     }
     /** set a flag on the fmi object *
@@ -281,6 +253,29 @@ class fmi2Object {
     void setDefaultOutputs();
 
   private:
+    bool readableStatus(fmi2Status status) const
+    {
+        if (status == fmi2OK) {
+            return true;
+        }
+        if (status == fmi2Pending) {
+            throw fmiErrorException();
+        }
+        handleNonOKReturnValues(status);
+        return status == fmi2Warning;
+    }
+
+    template<class T, class Native, class Getter>
+    T getScalar(const FmiVariable& param, const Getter& get) const
+    {
+        Native result{};
+        const auto status = get(comp, &param.vRef, 1, &result);
+        if (!readableStatus(status)) {
+            return T{};
+        }
+        return fmi_detail::checkedNumericCast<T>(result, "FMI 2 getter result");
+    }
+
     /// flag indicating that an exception should be thrown when an input is discarded
     bool exceptionOnDiscard{true};
     /// flag indicating that an exception should be thrown on a fmiWarning
@@ -292,10 +287,6 @@ class fmi2Object {
     const std::string name;
     std::shared_ptr<FmiLogger> logger;
 };
-
-/** template overload for getting strings*/
-template<>
-std::string fmi2Object::get<std::string>(const std::string& param) const;
 
 /** class containing the information for working with a model exchange object*/
 class fmi2ModelExchangeObject: public fmi2Object {

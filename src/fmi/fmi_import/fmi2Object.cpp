@@ -11,12 +11,15 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "fmi2TypesPlatform.h"
 #include "fmiObjects.h"
 
+#include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -197,18 +200,43 @@ void fmi2Object::set(const FmiVariableSet& vrset, fmi2Real value[])
 
 void fmi2Object::set(const FmiVariable& param, const char* val)
 {
+    if (param.type._value == fmi_variable_type::unknown) {
+        handleNonOKReturnValues(fmi2Discard);
+        return;
+    }
+    if (val == nullptr) {
+        throw std::invalid_argument("Null FMI 2 value");
+    }
     if (param.type._value == fmi_variable_type::string) {
         auto ret = commonFunctions->fmi2SetString(comp, &(param.vRef), 1, &val);
         if (ret != fmi2Status::fmi2OK) {
             handleNonOKReturnValues(ret);
         }
-    } else {
-        char* pEnd;
-        const double vdouble = std::strtod(val, &pEnd);
-        if (pEnd != val) {
-            set(param, vdouble);
+        return;
+    }
+    if (param.type._value == fmi_variable_type::boolean) {
+        const std::string_view text(val);
+        if (text == "true" || text == "false") {
+            set(param, text == "true");
+            return;
         }
     }
+    errno = 0;
+    char* end = nullptr;
+    const double value = std::strtod(val, &end);
+    const auto parseError = errno;
+    if (end != val) {
+        while (std::isspace(static_cast<unsigned char>(*end))) {
+            ++end;
+        }
+    }
+    if (end == val || *end != '\0') {
+        throw std::invalid_argument("Invalid FMI 2 numeric value: " + std::string(val));
+    }
+    if (parseError == ERANGE) {
+        throw std::out_of_range("FMI 2 numeric value is out of range: " + std::string(val));
+    }
+    set(param, value);
 }
 
 void fmi2Object::set(const FmiVariable& param, const std::string& val)

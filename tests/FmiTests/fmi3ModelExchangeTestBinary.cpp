@@ -28,6 +28,7 @@ struct Instance {
 
 int liveInstances{};
 int terminations{};
+int coSimulationInstantiations{};
 
 bool isMode(const Instance* instance, const char* mode)
 {
@@ -49,6 +50,39 @@ TEST_EXPORT int testFmi3LiveInstances()
 TEST_EXPORT int testFmi3Terminations()
 {
     return terminations;
+}
+
+TEST_EXPORT int testFmi3CoSimulationInstantiations()
+{
+    return coSimulationInstantiations;
+}
+
+// The fixture intentionally omits fmi3DoStep.
+TEST_EXPORT fmi3Instance fmi3InstantiateCoSimulation(fmi3String,
+                                                     fmi3String,
+                                                     fmi3String,
+                                                     fmi3Boolean,
+                                                     fmi3Boolean,
+                                                     fmi3Boolean,
+                                                     fmi3Boolean,
+                                                     const fmi3ValueReference[],
+                                                     std::size_t,
+                                                     fmi3InstanceEnvironment,
+                                                     fmi3LogMessageCallback,
+                                                     fmi3IntermediateUpdateCallback)
+{
+    ++coSimulationInstantiations;
+    return nullptr;
+}
+
+// The fixture provides this getter without the corresponding setter.
+TEST_EXPORT fmi3Status fmi3GetFloat64(fmi3Instance,
+                                      const fmi3ValueReference[],
+                                      std::size_t,
+                                      fmi3Float64[],
+                                      std::size_t)
+{
+    return fmi3Error;
 }
 
 TEST_EXPORT fmi3Instance fmi3InstantiateModelExchange([[maybe_unused]] fmi3String instanceName,

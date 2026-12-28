@@ -8,10 +8,16 @@ callback and resource path, initializes it, and advances it at HELICS time
 grants. FMU-requested termination is propagated to the federate.
 
 Scalar floating-point, integer, Boolean, enumeration and string inputs and
-outputs can be exchanged through HELICS. Unsigned 64-bit values must fit in a
-signed 64-bit HELICS integer. Array and binary variables are skipped with a
+outputs can be exchanged through HELICS. The FMI 3 wrapper handles the full
+``UInt64`` range. Values exchanged through HELICS must fit in a signed 64-bit
+integer. Array and binary variables are skipped with a
 warning during automatic interface registration; explicitly selecting one is
 an error. FMI 3 FMUs containing clocks are rejected.
+
+The FMI 2 and FMI 3 wrappers reject scalar inputs outside the native type's
+range before calling the FMU. The importer checks the selected interface's
+required symbols and the FMI 3 getter and setter symbols needed by configured
+HELICS bindings before execution. Simulation uses cached function pointers.
 
 The current implementation does not negotiate event mode or early returns.
 FMUs must handle their internal events and complete each requested step at the

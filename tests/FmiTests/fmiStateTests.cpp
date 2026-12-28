@@ -107,6 +107,18 @@ TEST(fmi2Capabilities, onlyRequiresAdvertisedStateFunctions)
                  std::exception);
 }
 
+TEST(fmi2Binary, reportsMissingRequiredCoSimulationSymbol)
+{
+    auto library = std::make_shared<boost::dll::shared_library>(FMI2_MINIMAL_BINARY);
+    try {
+        const fmiCoSimFunctions functions(library, false, 0, false);
+        FAIL() << "Expected rejection before executing the FMU";
+    }
+    catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("fmi2DoStep"), std::string::npos);
+    }
+}
+
 TEST(fmi2State, restoresAndKeepsInstanceAlive)
 {
     const TemporaryFmuDirectory directory;

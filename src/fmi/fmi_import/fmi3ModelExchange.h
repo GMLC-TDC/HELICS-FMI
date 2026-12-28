@@ -53,6 +53,8 @@ class ModelExchange {
     void getDerivatives(std::span<double> values);
     void getEventIndicators(std::span<double> values);
     EventResult completedIntegratorStep();
+    /** Validate the getter and, for an input binding, the setter before execution. */
+    void validateVariable(const Variable& variable, bool needsSetter) const;
     Value get(const Variable& variable);
     void set(const Variable& variable, const Value& value);
     void setFromString(const std::string& name, const std::string& value);

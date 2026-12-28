@@ -108,9 +108,10 @@ bool Binary::open(const std::filesystem::path& fmuDirectory,
         const auto* const instantiate = type == InterfaceType::coSimulation ?
             "fmi3InstantiateCoSimulation" :
             "fmi3InstantiateModelExchange";
-        if (!loaded->has("fmi3GetVersion") || !loaded->has("fmi3FreeInstance") ||
-            !loaded->has(instantiate)) {
-            return fail("FMI 3 binary is missing a required entry point");
+        for (const auto* symbol : {"fmi3GetVersion", "fmi3FreeInstance", instantiate}) {
+            if (!loaded->has(symbol)) {
+                return fail(std::string("Missing required FMI 3 entry point ") + symbol);
+            }
         }
         const auto* version = loaded->get<fmi3GetVersionTYPE>("fmi3GetVersion")();
         if (version == nullptr || std::string_view(version) != "3.0") {
