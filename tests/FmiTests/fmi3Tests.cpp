@@ -17,9 +17,11 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -252,6 +254,41 @@ TEST(fmi3CoSimulation, initializesStepsAndExchangesScalarValues)
     EXPECT_FALSE(step.terminateRequested);
     EXPECT_DOUBLE_EQ(std::get<double>(model.get(*output)), 8.25);
     EXPECT_THROW(model.step(0.0, 0.1), std::runtime_error);
+    model.terminate();
+}
+
+TEST(fmi3CoSimulation, checksScalarTypesAndPreservesFullUInt64Range)
+{
+    const TemporaryFmuDirectory directory;
+    extractReference("Feedthrough", directory.path());
+    fmi3::CoSimulation model(directory.path(), "scalar-ranges");
+    const auto& metadata = model.description();
+    const auto* small = metadata.findVariable("Int8_input");
+    const auto* real = metadata.findVariable("Float32_continuous_input");
+    const auto* wide = metadata.findVariable("UInt64_input");
+    const auto* output = metadata.findVariable("UInt64_output");
+    ASSERT_NE(small, nullptr);
+    ASSERT_NE(real, nullptr);
+    ASSERT_NE(wide, nullptr);
+    ASSERT_NE(output, nullptr);
+    model.validateVariable(*wide, true);
+    model.validateVariable(*output, false);
+    model.enterInitialization(0.0, 1.0);
+    EXPECT_THROW(model.set(*small, std::int64_t{128}), std::out_of_range);
+    EXPECT_THROW(model.set(*small, 1.0), std::invalid_argument);
+    EXPECT_THROW(model.set(*real, std::numeric_limits<double>::max()), std::out_of_range);
+    EXPECT_THROW(model.set(*wide, std::int64_t{-1}), std::out_of_range);
+    EXPECT_THROW(model.setFromString(wide->name, "18446744073709551616"), std::out_of_range);
+    constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+    model.setFromString(wide->name, std::to_string(max));
+    model.exitInitialization();
+    auto result = model.get(*output);
+    const auto* unsignedResult = std::get_if<std::uint64_t>(&result);
+    ASSERT_NE(unsignedResult, nullptr);
+    EXPECT_EQ(*unsignedResult, max);
+    model.set(*wide, std::int64_t{42});
+    model.step(0.0, 0.1);
+    EXPECT_EQ(std::get<std::uint64_t>(model.get(*output)), 42U);
     model.terminate();
 }
 

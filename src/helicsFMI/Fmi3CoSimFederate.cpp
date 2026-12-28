@@ -80,45 +80,51 @@ void Fmi3CoSimFederate::configure(helics::Time step,
     // Request each communication point explicitly, including shorter grants.
     fed.setProperty(HELICS_PROPERTY_TIME_PERIOD, helics::timeZero);
     const auto& variables = instance->description().variables;
-    const auto add = [&](const fmi3::Variable& variable, bool input) {
-        if (!fmi3::CoSimulation::supportsVariable(variable)) {
-            fed.logWarningMessage("Skipping unsupported FMI 3 variable: " + variable.name);
-            return false;
-        }
-        if (input) {
-            inputs.push_back({.variable = &variable,
-                              .input = helics::Input(
-                                  &fed, variable.name, helicsType(variable), variable.units.unit)});
-        } else {
-            outputs.push_back({.variable = &variable,
-                               .publication = helics::Publication(&fed,
-                                                                  variable.name,
-                                                                  helicsType(variable),
-                                                                  variable.units.unit)});
-        }
-        return true;
-    };
-    const auto addSelected = [&](const std::vector<std::string>& names, bool input) {
+    const auto resolve = [&](const std::vector<std::string>& names, bool input) {
+        std::vector<const fmi3::Variable*> selected;
         const auto* const causality = input ? "input" : "output";
         if (names.empty()) {
             for (const auto& variable : variables) {
                 if (variable.causality == causality) {
-                    add(variable, input);
+                    if (!fmi3::CoSimulation::supportsVariable(variable)) {
+                        fed.logWarningMessage("Skipping unsupported FMI 3 variable: " +
+                                              variable.name);
+                        continue;
+                    }
+                    selected.push_back(&variable);
                 }
             }
         } else {
             for (const auto& name : names) {
                 const auto* variable = instance->description().findVariable(name);
                 if (variable == nullptr || variable->causality != causality ||
-                    !add(*variable, input)) {
+                    !fmi3::CoSimulation::supportsVariable(*variable)) {
                     throw std::invalid_argument("Invalid or unsupported FMI 3 " +
                                                 std::string(causality) + ": " + name);
                 }
+                selected.push_back(variable);
             }
         }
+        for (const auto* variable : selected) {
+            instance->validateVariable(*variable, input);
+        }
+        return selected;
     };
-    addSelected(selectedInputs, true);
-    addSelected(selectedOutputs, false);
+    const auto inputVariables = resolve(selectedInputs, true);
+    const auto outputVariables = resolve(selectedOutputs, false);
+    inputs.reserve(inputVariables.size());
+    outputs.reserve(outputVariables.size());
+    for (const auto* variable : inputVariables) {
+        inputs.push_back(
+            {.variable = variable,
+             .input =
+                 helics::Input(&fed, variable->name, helicsType(*variable), variable->units.unit)});
+    }
+    for (const auto* variable : outputVariables) {
+        outputs.push_back({.variable = variable,
+                           .publication = helics::Publication(
+                               &fed, variable->name, helicsType(*variable), variable->units.unit)});
+    }
     configured = true;
 }
 

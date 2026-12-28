@@ -16,6 +16,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include <algorithm>
 #include <array>
+#include <boost/dll/config.hpp>
 #include <boost/dll/shared_library.hpp>
 #include <cstdarg>
 #include <cstdio>
@@ -43,6 +44,18 @@ bool validModelIdentifier(std::string_view identifier)
         std::all_of(identifier.begin() + 1, identifier.end(), [&](char c) {
             return letter(c) || (c >= '0' && c <= '9');
         });
+}
+
+template<class Function>
+Function& requireFunction(const std::shared_ptr<boost::dll::shared_library>& lib, const char* name)
+{
+    try {
+        return lib->get<Function>(name);
+    }
+    catch (const boost::dll::fs::system_error& error) {
+        throw std::runtime_error(std::string("Missing required FMI 2 symbol ") + name + ": " +
+                                 error.what());
+    }
 }
 
 template<class Function>
@@ -85,9 +98,9 @@ std::string resourceUrl(const path& directory)
 
 fmiBaseFunctions::fmiBaseFunctions(const std::shared_ptr<boost::dll::shared_library>& slib)
 {
-    fmi2GetVersion = slib->get<fmi2GetVersionTYPE>("fmi2GetVersion");
-    fmi2GetTypesPlatform = slib->get<fmi2GetTypesPlatformTYPE>("fmi2GetTypesPlatform");
-    fmi2Instantiate = slib->get<fmi2InstantiateTYPE>("fmi2Instantiate");
+    fmi2GetVersion = requireFunction<fmi2GetVersionTYPE>(slib, "fmi2GetVersion");
+    fmi2GetTypesPlatform = requireFunction<fmi2GetTypesPlatformTYPE>(slib, "fmi2GetTypesPlatform");
+    fmi2Instantiate = requireFunction<fmi2InstantiateTYPE>(slib, "fmi2Instantiate");
 }
 
 fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_library> slib,
@@ -99,74 +112,81 @@ fmiCommonFunctions::fmiCommonFunctions(std::shared_ptr<boost::dll::shared_librar
 {
     // commonFunctions = std::make_shared<fmiCommonFunctions> ();
 
-    fmi2SetDebugLogging = lib->get<fmi2SetDebugLoggingTYPE>("fmi2SetDebugLogging");
+    fmi2SetDebugLogging = requireFunction<fmi2SetDebugLoggingTYPE>(lib, "fmi2SetDebugLogging");
 
     /* Creation and destruction of FMU instances and setting debug status */
-    fmi2FreeInstance = lib->get<fmi2FreeInstanceTYPE>("fmi2FreeInstance");
+    fmi2FreeInstance = requireFunction<fmi2FreeInstanceTYPE>(lib, "fmi2FreeInstance");
 
     /* Enter and exit initialization mode, terminate and reset */
-    fmi2SetupExperiment = lib->get<fmi2SetupExperimentTYPE>("fmi2SetupExperiment");
+    fmi2SetupExperiment = requireFunction<fmi2SetupExperimentTYPE>(lib, "fmi2SetupExperiment");
     fmi2EnterInitializationMode =
-        lib->get<fmi2EnterInitializationModeTYPE>("fmi2EnterInitializationMode");
+        requireFunction<fmi2EnterInitializationModeTYPE>(lib, "fmi2EnterInitializationMode");
     fmi2ExitInitializationMode =
-        lib->get<fmi2ExitInitializationModeTYPE>("fmi2ExitInitializationMode");
-    fmi2Terminate = lib->get<fmi2TerminateTYPE>("fmi2Terminate");
-    fmi2Reset = lib->get<fmi2ResetTYPE>("fmi2Reset");
+        requireFunction<fmi2ExitInitializationModeTYPE>(lib, "fmi2ExitInitializationMode");
+    fmi2Terminate = requireFunction<fmi2TerminateTYPE>(lib, "fmi2Terminate");
+    fmi2Reset = requireFunction<fmi2ResetTYPE>(lib, "fmi2Reset");
 
     /* Getting and setting variable values */
-    fmi2GetReal = lib->get<fmi2GetRealTYPE>("fmi2GetReal");
-    fmi2GetInteger = lib->get<fmi2GetIntegerTYPE>("fmi2GetInteger");
-    fmi2GetBoolean = lib->get<fmi2GetBooleanTYPE>("fmi2GetBoolean");
-    fmi2GetString = lib->get<fmi2GetStringTYPE>("fmi2GetString");
+    fmi2GetReal = requireFunction<fmi2GetRealTYPE>(lib, "fmi2GetReal");
+    fmi2GetInteger = requireFunction<fmi2GetIntegerTYPE>(lib, "fmi2GetInteger");
+    fmi2GetBoolean = requireFunction<fmi2GetBooleanTYPE>(lib, "fmi2GetBoolean");
+    fmi2GetString = requireFunction<fmi2GetStringTYPE>(lib, "fmi2GetString");
 
-    fmi2SetReal = lib->get<fmi2SetRealTYPE>("fmi2SetReal");
-    fmi2SetInteger = lib->get<fmi2SetIntegerTYPE>("fmi2SetInteger");
-    fmi2SetBoolean = lib->get<fmi2SetBooleanTYPE>("fmi2SetBoolean");
-    fmi2SetString = lib->get<fmi2SetStringTYPE>("fmi2SetString");
+    fmi2SetReal = requireFunction<fmi2SetRealTYPE>(lib, "fmi2SetReal");
+    fmi2SetInteger = requireFunction<fmi2SetIntegerTYPE>(lib, "fmi2SetInteger");
+    fmi2SetBoolean = requireFunction<fmi2SetBooleanTYPE>(lib, "fmi2SetBoolean");
+    fmi2SetString = requireFunction<fmi2SetStringTYPE>(lib, "fmi2SetString");
 
     /* Getting and setting the internal FMU state */
     if (canGetAndSetState) {
-        fmi2GetFMUstate = lib->get<fmi2GetFMUstateTYPE>("fmi2GetFMUstate");
-        fmi2SetFMUstate = lib->get<fmi2SetFMUstateTYPE>("fmi2SetFMUstate");
-        fmi2FreeFMUstate = lib->get<fmi2FreeFMUstateTYPE>("fmi2FreeFMUstate");
+        fmi2GetFMUstate = requireFunction<fmi2GetFMUstateTYPE>(lib, "fmi2GetFMUstate");
+        fmi2SetFMUstate = requireFunction<fmi2SetFMUstateTYPE>(lib, "fmi2SetFMUstate");
+        fmi2FreeFMUstate = requireFunction<fmi2FreeFMUstateTYPE>(lib, "fmi2FreeFMUstate");
     }
     if (canSerializeState) {
         if (!canGetAndSetState) {
             throw std::runtime_error("FMI 2 state serialization requires state support");
         }
         fmi2SerializedFMUstateSize =
-            lib->get<fmi2SerializedFMUstateSizeTYPE>("fmi2SerializedFMUstateSize");
-        fmi2SerializeFMUstate = lib->get<fmi2SerializeFMUstateTYPE>("fmi2SerializeFMUstate");
-        fmi2DeSerializeFMUstate = lib->get<fmi2DeSerializeFMUstateTYPE>("fmi2DeSerializeFMUstate");
+            requireFunction<fmi2SerializedFMUstateSizeTYPE>(lib, "fmi2SerializedFMUstateSize");
+        fmi2SerializeFMUstate =
+            requireFunction<fmi2SerializeFMUstateTYPE>(lib, "fmi2SerializeFMUstate");
+        fmi2DeSerializeFMUstate =
+            requireFunction<fmi2DeSerializeFMUstateTYPE>(lib, "fmi2DeSerializeFMUstate");
     }
 
     /* Getting partial derivatives */
     if (providesDirectionalDerivative) {
         fmi2GetDirectionalDerivative =
-            lib->get<fmi2GetDirectionalDerivativeTYPE>("fmi2GetDirectionalDerivative");
+            requireFunction<fmi2GetDirectionalDerivativeTYPE>(lib, "fmi2GetDirectionalDerivative");
     }
 }
 
 fmiModelExchangeFunctions::fmiModelExchangeFunctions(
     std::shared_ptr<boost::dll::shared_library> slib): lib(std::move(slib))
 {
-    fmi2EnterEventMode = lib->get<fmi2EnterEventModeTYPE>("fmi2EnterEventMode");
-    fmi2NewDiscreteStates = lib->get<fmi2NewDiscreteStatesTYPE>("fmi2NewDiscreteStates");
+    fmi2EnterEventMode = requireFunction<fmi2EnterEventModeTYPE>(lib, "fmi2EnterEventMode");
+    fmi2NewDiscreteStates =
+        requireFunction<fmi2NewDiscreteStatesTYPE>(lib, "fmi2NewDiscreteStates");
     fmi2EnterContinuousTimeMode =
-        lib->get<fmi2EnterContinuousTimeModeTYPE>("fmi2EnterContinuousTimeMode");
+        requireFunction<fmi2EnterContinuousTimeModeTYPE>(lib, "fmi2EnterContinuousTimeMode");
     fmi2CompletedIntegratorStep =
-        lib->get<fmi2CompletedIntegratorStepTYPE>("fmi2CompletedIntegratorStep");
+        requireFunction<fmi2CompletedIntegratorStepTYPE>(lib, "fmi2CompletedIntegratorStep");
 
     /* Providing independent variables and re-initialization of caching */
-    fmi2SetTime = lib->get<fmi2SetTimeTYPE>("fmi2SetTime");
-    fmi2SetContinuousStates = lib->get<fmi2SetContinuousStatesTYPE>("fmi2SetContinuousStates");
+    fmi2SetTime = requireFunction<fmi2SetTimeTYPE>(lib, "fmi2SetTime");
+    fmi2SetContinuousStates =
+        requireFunction<fmi2SetContinuousStatesTYPE>(lib, "fmi2SetContinuousStates");
 
     /* Evaluation of the model equations */
-    fmi2GetDerivatives = lib->get<fmi2GetDerivativesTYPE>("fmi2GetDerivatives");
-    fmi2GetEventIndicators = lib->get<fmi2GetEventIndicatorsTYPE>("fmi2GetEventIndicators");
-    fmi2GetContinuousStates = lib->get<fmi2GetContinuousStatesTYPE>("fmi2GetContinuousStates");
+    fmi2GetDerivatives = requireFunction<fmi2GetDerivativesTYPE>(lib, "fmi2GetDerivatives");
+    fmi2GetEventIndicators =
+        requireFunction<fmi2GetEventIndicatorsTYPE>(lib, "fmi2GetEventIndicators");
+    fmi2GetContinuousStates =
+        requireFunction<fmi2GetContinuousStatesTYPE>(lib, "fmi2GetContinuousStates");
     fmi2GetNominalsOfContinuousStates =
-        lib->get<fmi2GetNominalsOfContinuousStatesTYPE>("fmi2GetNominalsOfContinuousStates");
+        requireFunction<fmi2GetNominalsOfContinuousStatesTYPE>(lib,
+                                                               "fmi2GetNominalsOfContinuousStates");
 }
 
 fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library> slib,
@@ -176,26 +196,24 @@ fmiCoSimFunctions::fmiCoSimFunctions(std::shared_ptr<boost::dll::shared_library>
 {
     if (interpolateInputs) {
         fmi2SetRealInputDerivatives =
-            lib->get<fmi2SetRealInputDerivativesTYPE>("fmi2SetRealInputDerivatives");
+            requireFunction<fmi2SetRealInputDerivativesTYPE>(lib, "fmi2SetRealInputDerivatives");
     }
     if (maxOutputDerivativeOrder > 0) {
         fmi2GetRealOutputDerivatives =
-            lib->get<fmi2GetRealOutputDerivativesTYPE>("fmi2GetRealOutputDerivatives");
+            requireFunction<fmi2GetRealOutputDerivativesTYPE>(lib, "fmi2GetRealOutputDerivatives");
     }
 
-    fmi2DoStep = lib->get<fmi2DoStepTYPE>("fmi2DoStep");
-    fmi2CancelStep = optionalFunction<fmi2CancelStepTYPE>(lib, "fmi2CancelStep");
+    fmi2DoStep = requireFunction<fmi2DoStepTYPE>(lib, "fmi2DoStep");
+    fmi2CancelStep = asynchronous ? requireFunction<fmi2CancelStepTYPE>(lib, "fmi2CancelStep") :
+                                    optionalFunction<fmi2CancelStepTYPE>(lib, "fmi2CancelStep");
 
     /* Inquire slave status */
-    fmi2GetStatus = optionalFunction<fmi2GetStatusTYPE>(lib, "fmi2GetStatus");
+    fmi2GetStatus = asynchronous ? requireFunction<fmi2GetStatusTYPE>(lib, "fmi2GetStatus") :
+                                   optionalFunction<fmi2GetStatusTYPE>(lib, "fmi2GetStatus");
     fmi2GetRealStatus = optionalFunction<fmi2GetRealStatusTYPE>(lib, "fmi2GetRealStatus");
     fmi2GetIntegerStatus = optionalFunction<fmi2GetIntegerStatusTYPE>(lib, "fmi2GetIntegerStatus");
     fmi2GetBooleanStatus = optionalFunction<fmi2GetBooleanStatusTYPE>(lib, "fmi2GetBooleanStatus");
     fmi2GetStringStatus = optionalFunction<fmi2GetStringStatusTYPE>(lib, "fmi2GetStringStatus");
-    if (asynchronous && (!fmi2CancelStep || !fmi2GetStatus)) {
-        throw std::runtime_error(
-            "FMI 2 asynchronous stepping requires cancellation and status functions");
-    }
 }
 
 FmiLibrary::FmiLibrary(): logger(std::make_shared<FmiLogger>())

@@ -5,6 +5,7 @@ for Sustainable Energy, LLC. See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "Fmi3CoSimFederate.hpp"
+#include "FmiHelics.hpp"
 #include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "helics/application_api/FederateInfo.hpp"
 #include "helics/application_api/ValueFederate.hpp"
@@ -14,11 +15,25 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "utilities/zipUtilities.h"
 
 #include "gtest/gtest.h"
+#include <cstdint>
 #include <filesystem>
 #include <future>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
+#include <variant>
+
+TEST(fmi3Helics, checksUInt64AtSignedInterfaceBoundary)
+{
+    constexpr auto max = std::numeric_limits<std::int64_t>::max();
+    const auto result = helicsfmi::toInterfaceValue(std::uint64_t{max}, {});
+    const auto* signedResult = std::get_if<std::int64_t>(&result);
+    ASSERT_NE(signedResult, nullptr);
+    EXPECT_EQ(*signedResult, max);
+    EXPECT_THROW(helicsfmi::toInterfaceValue(std::uint64_t{max} + 1, {}), std::out_of_range);
+}
 
 TEST(fmi3Helics, feedthroughExchangesValuesAtGrantedTimes)
 {

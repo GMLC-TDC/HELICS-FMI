@@ -238,6 +238,7 @@ void FmiModelExchangeFederate::configure(helics::Time step, helics::Time startTi
                     !fmi3::supportsVariable(*found->second)) {
                     throw std::invalid_argument("Invalid FMI 3 model exchange variable: " + name);
                 }
+                me3->validateVariable(*found->second, causality == "input");
                 selected.push_back(found->second);
             }
             return selected;

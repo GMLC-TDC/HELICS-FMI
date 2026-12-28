@@ -20,9 +20,12 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 namespace helicsfmi {
@@ -62,12 +65,22 @@ helics::DataType getHelicsType(fmi_variable_type type)
     }
 }
 
-fmi3::Value toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units)
+HelicsScalar toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units)
 {
-    if (auto* real = std::get_if<double>(&value)) {
-        *real = units.toInterface(*real);
-    }
-    return value;
+    return std::visit(
+        [&units]<class T>(T&& scalar) -> HelicsScalar {
+            if constexpr (std::is_same_v<T, double>) {
+                return units.toInterface(scalar);
+            } else if constexpr (std::is_same_v<T, std::uint64_t>) {
+                if (!std::in_range<std::int64_t>(scalar)) {
+                    throw std::out_of_range("FMI 3 UInt64 value exceeds HELICS integer range");
+                }
+                return static_cast<std::int64_t>(scalar);
+            } else {
+                return std::forward<T>(scalar);
+            }
+        },
+        std::move(value));
 }
 
 void publishOutput(helics::Publication& pub,
@@ -124,7 +137,7 @@ void grabInput(helics::Input& inp,
     const auto& var = fmiObj->getInput(static_cast<int>(index));
     switch (var.type) {
         case fmi_variable_type::boolean: {
-            auto val = inp.getValue<fmi2Boolean>();
+            auto val = inp.getValue<bool>();
             fmiObj->set(var, val);
             if (logValues) {
                 fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));
@@ -132,7 +145,7 @@ void grabInput(helics::Input& inp,
         } break;
         case fmi_variable_type::integer:
         case fmi_variable_type::enumeration: {
-            auto val = inp.getValue<fmi2Integer>();
+            auto val = inp.getValue<std::int64_t>();
             fmiObj->set(var, val);
             if (logValues) {
                 fmiObj->logMessage("data", std::format("received {} for {}", val, inp.getName()));

@@ -5,6 +5,7 @@ for Sustainable Energy, LLC. See the top-level NOTICE for additional details.
 All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 */
 #include "fmi/fmi_import/fmi3Binary.h"
+#include "fmi/fmi_import/fmi3CoSimulation.h"
 #include "fmi/fmi_import/fmi3ModelDescription.h"
 #include "fmi/fmi_import/fmi3ModelExchange.h"
 #include "fmi/fmi_import/fmi3ValueAccess.h"
@@ -97,7 +98,10 @@ class ModelExchangeFixture {
             << mode
             << R"("><ModelExchange modelIdentifier="fixture" needsCompletedIntegratorStep=")"
             << (completedStep ? "true" : "false")
-            << R"("/><ModelVariables/><ModelStructure/></fmiModelDescription>)";
+            << R"("/><CoSimulation modelIdentifier="fixture"/>
+                <ModelVariables><Float64 name="value" valueReference="1" causality="input"/>
+                <Int16 name="count" valueReference="2" causality="output"/></ModelVariables>
+                <ModelStructure/></fmiModelDescription>)";
         xml.close();
         fmi3::ModelDescription description;
         if (!description.load(directory.path() / "modelDescription.xml") ||
@@ -112,12 +116,54 @@ class ModelExchangeFixture {
     {
         return binary.function<int()>("testFmi3Terminations")();
     }
+    [[nodiscard]] int coSimulationInstantiations() const
+    {
+        return binary.function<int()>("testFmi3CoSimulationInstantiations")();
+    }
 
   private:
     TemporaryFmuDirectory directory;
     fmi3::Binary binary;
 };
 }  // namespace
+
+TEST(fmi3CoSimulation, reportsMissingStepSymbolBeforeInstantiation)
+{
+    const ModelExchangeFixture fixture("missing-step");
+    try {
+        const fmi3::CoSimulation model(fixture.path(), "fixture");
+        FAIL() << "Expected rejection before instantiating the FMU";
+    }
+    catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("fmi3DoStep"), std::string::npos);
+    }
+    EXPECT_EQ(fixture.coSimulationInstantiations(), 0);
+}
+
+TEST(fmi3ModelExchange, validatesOnlyTheRequestedScalarAccess)
+{
+    const ModelExchangeFixture fixture("bindings");
+    const fmi3::ModelExchange model(fixture.path(), "fixture");
+    const auto* value = model.description().findVariable("value");
+    const auto* count = model.description().findVariable("count");
+    ASSERT_NE(value, nullptr);
+    ASSERT_NE(count, nullptr);
+    EXPECT_NO_THROW(model.validateVariable(*value, false));
+    try {
+        model.validateVariable(*value, true);
+        ADD_FAILURE() << "Expected rejection of the missing setter";
+    }
+    catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("fmi3SetFloat64"), std::string::npos);
+    }
+    try {
+        model.validateVariable(*count, false);
+        ADD_FAILURE() << "Expected rejection of the missing getter";
+    }
+    catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("fmi3GetInt16"), std::string::npos);
+    }
+}
 
 TEST(fmi3ModelExchange, iteratesEventsAndForwardsWarningsAndCallbacks)
 {

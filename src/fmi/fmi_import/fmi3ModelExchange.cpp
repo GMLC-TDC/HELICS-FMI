@@ -26,51 +26,34 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 namespace fmi3 {
 
-namespace {
-    template<class Function>
-    Function* requireFunction(const Binary& binary, const char* name)
-    {
-        if (!binary.hasSymbol(name)) {
-            throw std::runtime_error(std::string("Missing FMI 3 model exchange function: ") + name);
-        }
-        return &binary.function<Function>(name);
-    }
-}  // namespace
-
 struct ModelExchange::Functions {
     Functions(const Binary& binary, bool needsCompletedStep):
         enterInitialization(
-            requireFunction<fmi3EnterInitializationModeTYPE>(binary,
-                                                             "fmi3EnterInitializationMode")),
+            binary.requireFunction<fmi3EnterInitializationModeTYPE>("fmi3EnterInitializationMode")),
         exitInitialization(
-            requireFunction<fmi3ExitInitializationModeTYPE>(binary, "fmi3ExitInitializationMode")),
-        enterEvent(requireFunction<fmi3EnterEventModeTYPE>(binary, "fmi3EnterEventMode")),
+            binary.requireFunction<fmi3ExitInitializationModeTYPE>("fmi3ExitInitializationMode")),
+        enterEvent(binary.requireFunction<fmi3EnterEventModeTYPE>("fmi3EnterEventMode")),
         updateDiscreteStates(
-            requireFunction<fmi3UpdateDiscreteStatesTYPE>(binary, "fmi3UpdateDiscreteStates")),
+            binary.requireFunction<fmi3UpdateDiscreteStatesTYPE>("fmi3UpdateDiscreteStates")),
         enterContinuousTime(
-            requireFunction<fmi3EnterContinuousTimeModeTYPE>(binary,
-                                                             "fmi3EnterContinuousTimeMode")),
-        getStateCount(requireFunction<fmi3GetNumberOfContinuousStatesTYPE>(
-            binary,
+            binary.requireFunction<fmi3EnterContinuousTimeModeTYPE>("fmi3EnterContinuousTimeMode")),
+        getStateCount(binary.requireFunction<fmi3GetNumberOfContinuousStatesTYPE>(
             "fmi3GetNumberOfContinuousStates")),
-        getIndicatorCount(
-            requireFunction<fmi3GetNumberOfEventIndicatorsTYPE>(binary,
-                                                                "fmi3GetNumberOfEventIndicators")),
-        setTime(requireFunction<fmi3SetTimeTYPE>(binary, "fmi3SetTime")),
-        setStates(requireFunction<fmi3SetContinuousStatesTYPE>(binary, "fmi3SetContinuousStates")),
-        getStates(requireFunction<fmi3GetContinuousStatesTYPE>(binary, "fmi3GetContinuousStates")),
-        getDerivatives(requireFunction<fmi3GetContinuousStateDerivativesTYPE>(
-            binary,
+        getIndicatorCount(binary.requireFunction<fmi3GetNumberOfEventIndicatorsTYPE>(
+            "fmi3GetNumberOfEventIndicators")),
+        setTime(binary.requireFunction<fmi3SetTimeTYPE>("fmi3SetTime")),
+        setStates(binary.requireFunction<fmi3SetContinuousStatesTYPE>("fmi3SetContinuousStates")),
+        getStates(binary.requireFunction<fmi3GetContinuousStatesTYPE>("fmi3GetContinuousStates")),
+        getDerivatives(binary.requireFunction<fmi3GetContinuousStateDerivativesTYPE>(
             "fmi3GetContinuousStateDerivatives")),
         getEventIndicators(
-            requireFunction<fmi3GetEventIndicatorsTYPE>(binary, "fmi3GetEventIndicators")),
-        terminate(requireFunction<fmi3TerminateTYPE>(binary, "fmi3Terminate")),
-        freeInstance(requireFunction<fmi3FreeInstanceTYPE>(binary, "fmi3FreeInstance")),
-        completedStep(
-            needsCompletedStep ?
-                requireFunction<fmi3CompletedIntegratorStepTYPE>(binary,
-                                                                 "fmi3CompletedIntegratorStep") :
-                nullptr)
+            binary.requireFunction<fmi3GetEventIndicatorsTYPE>("fmi3GetEventIndicators")),
+        terminate(binary.requireFunction<fmi3TerminateTYPE>("fmi3Terminate")),
+        freeInstance(binary.requireFunction<fmi3FreeInstanceTYPE>("fmi3FreeInstance")),
+        completedStep(needsCompletedStep ? binary.requireFunction<fmi3CompletedIntegratorStepTYPE>(
+                                               "fmi3CompletedIntegratorStep") :
+                                           nullptr),
+        scalars(binary)
     {
     }
 
@@ -89,6 +72,7 @@ struct ModelExchange::Functions {
     fmi3TerminateTYPE* terminate;
     fmi3FreeInstanceTYPE* freeInstance;
     fmi3CompletedIntegratorStepTYPE* completedStep;
+    ScalarFunctions scalars;
 };
 
 ModelExchange::ModelExchange(const std::filesystem::path& directory, const std::string& name):
@@ -132,7 +116,7 @@ ModelExchange::ModelExchange(std::shared_ptr<const std::filesystem::path> direct
             resource.push_back('/');
         }
     }
-    instance = binary.function<fmi3InstantiateModelExchangeTYPE>(
+    instance = binary.requireFunction<fmi3InstantiateModelExchangeTYPE>(
         "fmi3InstantiateModelExchange")(name.c_str(),
                                         model.instantiationToken.c_str(),
                                         resource.empty() ? nullptr : resource.c_str(),
@@ -338,13 +322,18 @@ EventResult ModelExchange::completedIntegratorStep()
     return result;
 }
 
+void ModelExchange::validateVariable(const Variable& variable, bool needsSetter) const
+{
+    functions->scalars.validate(variable, needsSetter);
+}
+
 Value ModelExchange::get(const Variable& variable)
 {
     if (state == State::terminated || state == State::error) {
         throw std::logic_error("FMI 3 model exchange cannot read variables in this state");
     }
     try {
-        return getValue(binary, instance, variable);
+        return functions->scalars.get(instance, variable);
     }
     catch (const StatusError&) {
         state = State::error;
@@ -358,7 +347,7 @@ void ModelExchange::set(const Variable& variable, const Value& value)
         throw std::logic_error("FMI 3 model exchange cannot set variables in this state");
     }
     try {
-        setValue(binary, instance, variable, value);
+        functions->scalars.set(instance, variable, value);
     }
     catch (const StatusError&) {
         state = State::error;

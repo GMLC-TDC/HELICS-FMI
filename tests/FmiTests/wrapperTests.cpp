@@ -14,7 +14,9 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "gtest/gtest.h"
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -63,6 +65,69 @@ TEST(wrapper, integerBatchUsesSetter)
     object.get(refs, values);
     EXPECT_EQ(gets, 1);
     EXPECT_EQ(values[0], 12);
+}
+
+TEST(wrapper, integerSetChecksRangeBeforeCallingFmi2)
+{
+    auto common = std::make_shared<fmiCommonFunctions>();
+    std::vector<fmi2Integer> integers;
+    common->fmi2SetInteger = [&](auto, const auto*, size_t, const auto* value) {
+        integers.push_back(*value);
+        return fmi2OK;
+    };
+    fmi2Object object("mock", nullptr, std::make_shared<FmiInfo>(), common);
+    const FmiVariable integer{1, fmi_variable_type::integer, 0};
+    const FmiVariable enumeration{2, fmi_variable_type::enumeration, 1};
+    constexpr auto max = std::numeric_limits<fmi2Integer>::max();
+    constexpr auto min = std::numeric_limits<fmi2Integer>::min();
+    object.set(integer, std::int64_t{max});
+    object.set(enumeration, std::int64_t{min});
+    EXPECT_THROW(object.set(integer, std::int64_t{max} + 1), std::out_of_range);
+    EXPECT_THROW(object.set(enumeration, std::int64_t{min} - 1), std::out_of_range);
+    EXPECT_THROW(object.set(integer, 2.5), std::out_of_range);
+    EXPECT_THROW(object.set(integer, "12junk"), std::invalid_argument);
+    EXPECT_EQ(integers, (std::vector<fmi2Integer>{max, min}));
+}
+
+TEST(wrapper, booleanSetChecksTypeBeforeCallingFmi2)
+{
+    auto common = std::make_shared<fmiCommonFunctions>();
+    int booleanCalls = 0;
+    common->fmi2SetBoolean = [&](auto, const auto*, size_t, const auto* value) {
+        ++booleanCalls;
+        EXPECT_EQ(*value, fmi2True);
+        return fmi2OK;
+    };
+    fmi2Object object("mock", nullptr, std::make_shared<FmiInfo>(), common);
+    const FmiVariable boolean{3, fmi_variable_type::boolean, 2};
+    EXPECT_THROW(object.set(boolean, 2), std::out_of_range);
+    EXPECT_THROW(object.set(boolean, 0.5), std::out_of_range);
+    object.set(boolean, true);
+    object.set(boolean, "true");
+    EXPECT_EQ(booleanCalls, 2);
+}
+
+TEST(wrapper, scalarGetChecksFmi2StatusBeforeConverting)
+{
+    auto common = std::make_shared<fmiCommonFunctions>();
+    auto status = fmi2Error;
+    auto returned = std::numeric_limits<double>::infinity();
+    common->fmi2GetReal = [&](auto, const auto*, size_t, auto* value) {
+        *value = returned;
+        return status;
+    };
+    fmi2Object object("mock", nullptr, std::make_shared<FmiInfo>(), common);
+    const FmiVariable real{1, fmi_variable_type::real, 0};
+    EXPECT_THROW(object.get<int>(real), fmiErrorException);
+    status = fmi2Discard;
+    EXPECT_THROW(object.get<int>(real), fmiDiscardException);
+    ASSERT_TRUE(object.setFlag("exception_on_discard", false));
+    EXPECT_EQ(object.get<int>(real), 0);
+    status = fmi2Warning;
+    returned = 42.0;
+    EXPECT_EQ(object.get<int>(real), 42);
+    returned = 0x1p63;
+    EXPECT_THROW(object.get<std::int64_t>(real), std::out_of_range);
 }
 
 TEST(wrapper, metadataAndZeroReference)

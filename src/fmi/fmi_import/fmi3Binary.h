@@ -9,6 +9,7 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 
 #include "fmi3ModelDescription.h"
 
+#include <boost/dll/config.hpp>
 #include <boost/dll/shared_library.hpp>
 #include <filesystem>
 #include <memory>
@@ -39,6 +40,22 @@ class Binary {
             throw std::runtime_error("FMI 3 binary is not open");
         }
         return library->get<Function>(name);
+    }
+    template<class Function>
+    Function* requireFunction(const char* name) const
+    {
+        try {
+            return &function<Function>(name);
+        }
+        catch (const boost::dll::fs::system_error& error) {
+            throw std::runtime_error(std::string("Missing required FMI 3 symbol ") + name + ": " +
+                                     error.what());
+        }
+    }
+    template<class Function>
+    Function* optionalFunction(const char* name) const
+    {
+        return hasSymbol(name) ? &function<Function>(name) : nullptr;
     }
     const std::string& version() const { return loadedVersion; }
     const std::string& error() const { return lastError; }

@@ -14,11 +14,13 @@ All rights reserved. SPDX-License-Identifier: BSD-3-Clause
 #include "helics/application_api/HelicsPrimaryTypes.hpp"
 #include "helics/application_api/ValueFederate.hpp"
 
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace helicsfmi {
@@ -62,7 +64,8 @@ void setDefault(helics::Input& inp,
                 std::size_t index,
                 const FmiUnitMapping& units = {});
 
-fmi3::Value toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units);
+using HelicsScalar = std::variant<double, std::int64_t, bool, std::string>;
+HelicsScalar toInterfaceValue(fmi3::Value value, const FmiUnitMapping& units);
 
 /** generate a helics log level from an FMI category description*/
 int fmiCategory2HelicsLogLevel(std::string_view category);
